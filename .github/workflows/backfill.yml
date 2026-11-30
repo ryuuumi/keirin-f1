@@ -40,4 +40,5 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add races
           git diff --cached --quiet || git commit -m "過去データを追加 $(TZ=Asia/Tokyo date +'%Y-%m-%d %H:%M')"
-          git pull --rebase && git push
+          # ページからのメモ保存と重なっても失敗しないよう、5回までやり直す
+          ok=0; for i in 1 2 3 4 5; do if git pull --rebase && git push; then ok=1; break; fi; git rebase --abort 2>/dev/null || true; [ $i -lt 5 ] && sleep $((i*5)); done; [ "$ok" = 1 ]
