@@ -19,7 +19,7 @@
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.55;padding-top:env(safe-area-inset-top,0px)}
 .phone{max-width:480px;margin:0 auto;padding:12px max(12px,env(safe-area-inset-right,0px)) 96px max(12px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:10px}
-header{display:flex;align-items:baseline;gap:8px}
+header{display:flex;align-items:baseline;gap:4px 8px;flex-wrap:wrap}
 h1{font-size:1.15rem;margin:0}
 h2{font-size:.95rem;margin:0}
 h3{font-size:.85rem;margin:0}
@@ -162,6 +162,7 @@ section[hidden]{display:none!important}
 .btn.fill{background:var(--accent);color:var(--panel)}
 button.btn{background:var(--panel);font-family:inherit;cursor:pointer}
 button.btn.fill{background:var(--accent)}
+button.btn:disabled{background:var(--line);border-color:var(--line);color:var(--muted);cursor:default}
 @media (min-width:900px){
   .phone{max-width:1180px}
   #today:not([hidden]){display:grid;grid-template-columns:430px minmax(0,1fr);gap:14px;align-items:start}
@@ -169,11 +170,34 @@ button.btn.fill{background:var(--accent)}
   .sheet{max-width:680px;border-radius:14px 14px 0 0}
 }
 section{display:flex;flex-direction:column;gap:10px}
+/* 自分のメモの保存（GitHubに直接） */
+.sync{margin-left:auto;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:99px;padding:3px 10px;font:inherit;font-size:.75rem;background:var(--panel);color:var(--ink);cursor:pointer;white-space:nowrap}
+.sync .dot{width:9px;height:9px;border-radius:50%;background:var(--line);flex:none}
+.sync.ok .dot{background:var(--accent)}.sync.wait .dot{background:var(--warn)}.sync.ng .dot{background:var(--hot)}
+.sync.ng{color:var(--hot);border-color:var(--hot)}
+.notice{background:var(--hot-soft);color:var(--hot);border-radius:8px;padding:8px 10px;font-size:.8rem;font-weight:700}
+.notice a{color:inherit}
+.gbtns{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.gbtns button{min-height:40px;border-radius:6px;border:1px solid var(--line);background:var(--bg);font:inherit;font-weight:700;font-family:var(--f-num);color:var(--ink);cursor:pointer}
+.gbtns button.on{background:var(--warn);color:var(--panel);border-color:var(--warn)}
+.gbtns button:disabled{opacity:.5;cursor:default}
+textarea.ed{width:100%;min-height:84px;resize:vertical;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px}
+.edrow{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.edrow .msg{font-size:.75rem;color:var(--muted)}
+.set input{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0}
+.set .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.set .row input[type=password],.set .row input[type=text]{flex:1 1 220px}
+.res{border-radius:8px;padding:8px 10px;font-size:.82rem}
+.res.ok{background:var(--accent-soft);color:var(--accent)}.res.ng{background:var(--hot-soft);color:var(--hot)}.res.wait{background:var(--bg);color:var(--muted)}
+.set ol{margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:6px;font-size:.82rem}
+.set code{font-family:var(--f-num);font-size:.85em;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:0 4px;word-break:break-all}
+.loglist{font-size:.72rem;color:var(--muted)}
 </style>
 </head>
 <body>
 <div class="phone">
-  <header><h1>F1ライン分析</h1><span class="muted" id="upd"></span></header>
+  <header><h1>F1ライン分析</h1><span class="muted" id="upd"></span><button class="sync" id="sync" hidden><span class="dot"></span><span id="sync-t"></span></button></header>
+  <div class="notice" id="expnote" hidden></div>
 
   <section id="today">
     <div class="lcol">
@@ -208,9 +232,41 @@ section{display:flex;flex-direction:column;gap:10px}
       <div class="muted" id="rmore"></div>
     </div>
   </section>
+
+  <section id="settings" hidden>
+    <div class="card set">
+      <h2>設定：メモの保存</h2>
+      <div class="muted">S評価・メモ・競輪場の特徴は、GitHubの keirin-f1 に直接保存します。この端末に合言葉（トークン）を一度貼ると、保存できるようになります。貼らなくても見ることはできます。</div>
+      <div class="notice">メモは公開の場所に保存されます。URLを知っている人は読めて、消してもGitHubの履歴に残ります。投票の金額など、知られたくないことは書かないでください。</div>
+      <form class="row" id="tok-form">
+        <input type="password" id="tok" placeholder="github_pat_ で始まる合言葉" autocomplete="off" aria-label="合言葉">
+        <button class="btn" type="button" id="tok-show">表示する</button>
+        <button class="btn fill" type="submit" id="tok-save">保存して確認</button>
+      </form>
+      <div class="row"><span class="muted">合言葉の期限</span><input type="date" id="tok-exp" aria-label="合言葉の期限"></div>
+      <div class="muted">入れなくても使えます。入れておくと、期限の14日前から上にお知らせを出します。</div>
+      <div class="res wait" id="tok-res" role="status">未設定</div>
+      <div class="row"><button class="btn" type="button" id="sync-now">未送信を今すぐ送る</button><button class="btn" type="button" id="reload-my">最新のメモを読み直す</button><button class="btn" type="button" id="tok-del">この端末の合言葉を消す</button></div>
+      <div class="muted" id="pend-info"></div>
+    </div>
+    <div class="card set">
+      <h2>合言葉の作り方（PCで作る。PC用とスマホ用の2本）</h2>
+      <div class="muted">スマホ用もPCで作り、できた文字をスマホへ送って貼ります。</div>
+      <ol>
+        <li>GitHubにログインして <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">合言葉を作る画面</a> を開く</li>
+        <li>「Token name」：PC用は <code>keirin-note-pc</code>、スマホ用は <code>keirin-note-phone</code></li>
+        <li>「Expiration」：「Custom」を選び、1年後の日付を選ぶ</li>
+        <li>「Repository access」：「Only select repositories」→ <code>keirin-f1</code> だけ</li>
+        <li>「Permissions」→「Add permissions」→「Contents」を「Read and write」に（「Metadata」が自動で Read-only になるのは正常）</li>
+        <li>一番下の「Generate token」→ 出た文字をすぐコピーして、上の欄に貼る</li>
+      </ol>
+      <div class="notice">合言葉は画面を閉じると二度と見られません。スマホへメールやメモで送ったときは、貼り終えたら必ず消してください。</div>
+      <div class="muted">期限切れ：<a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener">合言葉の一覧</a>で開いて「Regenerate token」→ 出た文字をその端末に貼り直す。スマホをなくしたら、keirin-note-phone を「Delete」。<br>同じPCでも、ブラウザで開く <code>https://ryuuumi.github.io/keirin-f1/</code> と、start.bat で開く <code>http://localhost:5000</code> は別扱いです。両方で保存したいときは、それぞれの設定に貼ります（同じ合言葉でかまいません）。</div>
+    </div>
+  </section>
 </div>
 <div id="sheet"></div>
-<nav class="bottom"><div><a href="#today">当日予想</a><a href="#trend">傾向</a><a href="#venue">競輪場</a><a href="#riders">選手</a></div></nav>
+<nav class="bottom"><div><a href="#today">当日予想</a><a href="#trend">傾向</a><a href="#venue">競輪場</a><a href="#riders">選手</a><a href="#settings">設定</a></div></nav>
 
 <script>
 const $=s=>document.querySelector(s);
@@ -236,21 +292,162 @@ function histRow(x,extra=""){return `<div class="hrow"><div class="hd"><a href="
   <div class="hl">${linesWithSB(x[4],x[5],x[6],x[7])}</div>
   <div class="hr">${comboHTML(x[8],"xs")}<b class="${x[9]>=10000?"hot-t":""}">${yen(x[9])}</b><a class="vlink" href="${x[3]}" target="_blank" rel="noopener">映像</a>${extra}</div></div>`}
 
-/* ---------- メモ ---------- */
+/* ---------- メモ（前のしくみ：notes/notes.json。新しいメモがない項目だけ表示に使う） ---------- */
 async function loadNotes(){
   try{NOTES=await getJSON(`https://raw.githubusercontent.com/${META.repo}/main/notes/notes.json`)}
   catch(e){try{NOTES=await getJSON("data/notes.json")}catch(e2){}}
   NOTES.venues=NOTES.venues||{};NOTES.riders=NOTES.riders||{};}
-function editURL(kind,name,template){const path=`notes/${kind}/${name}.md`;const has=kind==="venues"?(name in NOTES.venues):(name in NOTES.riders);
-  return has?`https://github.com/${META.repo}/edit/main/${encodeURI(path)}`:`https://github.com/${META.repo}/new/main/notes/${kind}?filename=${encodeURIComponent(name+".md")}&value=${encodeURIComponent(template)}`}
 const gradeHTML=g=>g?`<span class="grade">${g}</span>`:`<span class="grade off">—</span>`;
 
+/* ---------- 自分のメモ：GitHub の my/*.json に直接保存 ----------
+  ファイルの形：{v:1, col:{集まりの名前:{ID:{…, _t:書いた時刻, _del:消したしるし}}}}
+  同じIDは _t が新しいほうを採る。保存の直前に最新を読み直して合わせるので、PCとスマホで書いても消えない */
+const MY_FILES=["riders","venues"];
+const MY={tok:store.get("tok",""),exp:store.get("exp",""),cache:{},data:{},pending:store.get("pending",[]),state:"",msg:"",busy:false,timer:null,lastOk:store.get("lastOk","")};
+if(!Array.isArray(MY.pending))MY.pending=[];
+MY.pending.forEach((o,i)=>{if(o&&!o.k)o.k="old"+i});
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const hm=()=>{const d=new Date();return `${d.getMonth()+1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2,"0")}`};
+const isObj=x=>x&&typeof x==="object"&&!Array.isArray(x);
+const emptyDoc=()=>({v:1,col:{}});
+function normDoc(d){const out=emptyDoc();if(isObj(d)&&isObj(d.col))for(const [c,m] of Object.entries(d.col))if(isObj(m)){out.col[c]={};for(const [id,r] of Object.entries(m))if(isObj(r))out.col[c][id]=r}return out}
+const mergeRec=(a,b)=>!a?b:!b?a:((b._t||0)>(a._t||0)?b:a);
+function applyOps(doc,ops){for(const op of ops){const o=doc.col[op.c]=doc.col[op.c]||{};o[op.id]=mergeRec(o[op.id],op.r)}return doc}
+function rebuildMy(){for(const f of MY_FILES)MY.data[f]=applyOps(normDoc(JSON.parse(JSON.stringify(MY.cache[f]||emptyDoc()))),MY.pending.filter(o=>o.f===f))}
+const myRec=(f,c,id)=>MY.data[f]?.col?.[c]?.[id]||null;
+const myGet=(f,c,id)=>{const r=myRec(f,c,id);return r&&!r._del?r:null};
+const myList=(f,c)=>Object.entries(MY.data[f]?.col?.[c]||{}).filter(([,r])=>!r._del);
+// 未送信の一覧は、ほかのタブも書き換えるので、毎回この端末の保存場所から読み直してから足し引きする
+const opKey=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+function pendLoad(){const p=store.get("pending",[]);MY.pending=Array.isArray(p)?p.filter(o=>o&&o.f&&o.c&&o.id&&o.r):[];return MY.pending}
+function pendAdd(op){pendLoad().push(op);store.set("pending",MY.pending)}
+function pendRemove(keys){MY.pending=pendLoad().filter(o=>!keys.has(o.k));store.set("pending",MY.pending)}
+addEventListener("storage",e=>{if(e.key==="f1:pending"){pendLoad();rebuildMy();showSync()}});
+function myPut(f,c,id,rec){
+  if(!MY.tok){location.hash="#settings";return false}
+  pendAdd({k:opKey(),f,c,id,r:{...rec,_t:Date.now()}});rebuildMy();schedule(3000);return true}
+const myDel=(f,c,id)=>myPut(f,c,id,{_del:true});
+// 文字（日本語）を壊さずに base64 にする
+const b64e=s=>{const b=new TextEncoder().encode(s);let x="";for(let i=0;i<b.length;i+=0x8000)x+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(x)};
+const b64d=s=>new TextDecoder().decode(Uint8Array.from(atob(String(s).replace(/\s/g,"")),c=>c.charCodeAt(0)));
+async function gh(path,opt={}){
+  return fetch(`https://api.github.com/repos/${META.repo}${path}`,{cache:"no-store",...opt,
+    headers:{Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28",Authorization:"Bearer "+MY.tok,...(opt.headers||{})}})}
+function ghErr(r){
+  const limited=r.status===429||(r.status===403&&(r.headers.get("x-ratelimit-remaining")==="0"||r.headers.get("retry-after")!=null));
+  const e=new Error(r.status===401?"合言葉が違うか、期限が切れています。設定で貼り直してください"
+    :limited?"GitHubへの送信が多すぎました。少し待つと自動で送ります"
+    :r.status===403?"合言葉に書き込みの許可がありません。作り方の5（Contents を Read and write）を確認してください"
+    :r.status===404?"合言葉で keirin-f1 を開けません。作り方の4（keirin-f1 を選ぶ）を確認してください"
+    :(r.status===409||r.status===422)?"ほかの保存と重なりました。少し待つと自動で送ります"
+    :`GitHubにつながりませんでした（${r.status}）。少し待つと自動で送ります`);
+  e.auth=!limited&&(r.status===401||r.status===403||r.status===404);return e}
+async function myRead(f){
+  const p=`/contents/my/${f}.json`;const r=await gh(p);
+  if(r.status===404){const rr=await gh("");if(!rr.ok)throw ghErr(rr);return {doc:emptyDoc(),sha:null}} // ファイルがまだない（合言葉は有効）
+  if(!r.ok)throw ghErr(r);
+  const j=await r.json();let text=j.content?b64d(j.content):"";
+  if(!text&&j.size>0){const r2=await gh(p,{headers:{Accept:"application/vnd.github.raw+json"}});if(!r2.ok)throw ghErr(r2);text=await r2.text()} // 1MBより大きいとき
+  let d;try{d=JSON.parse(text||"{}")}catch(e){throw new Error(`my/${f}.json が壊れています。GitHubで中身を確認してください`)}
+  return {doc:normDoc(d),sha:j.sha}}
+function schedule(ms){clearTimeout(MY.timer);MY.timer=setTimeout(flush,ms);showSync()}
+async function flush(){
+  if(MY.busy||!MY.tok||!MY.pending.length){showSync();return}
+  if(!navigator.onLine){MY.state="offline";showSync();return}
+  MY.busy=true;MY.state="saving";showSync();let again=0;
+  try{
+    for(const f of [...new Set(pendLoad().map(o=>o.f))]){
+      const ops=MY.pending.filter(o=>o.f===f);
+      for(let i=0;;i++){
+        const {doc,sha}=await myRead(f);
+        const merged=applyOps(doc,ops);
+        const r=await gh(`/contents/my/${f}.json`,{method:"PUT",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({message:`メモを保存（${f}）`,content:b64e(JSON.stringify(merged)),...(sha?{sha}:{})})});
+        if(r.ok){MY.cache[f]=merged;store.set("cache:"+f,merged);pendRemove(new Set(ops.map(o=>o.k)));break}
+        if((r.status===409||r.status===422)&&i<5){await sleep(700*(i+1)+Math.random()*600);continue} // ほかの書き込みと重なった：読み直してやり直す
+        throw ghErr(r);
+      }
+    }
+    MY.state="ok";MY.msg="";MY.lastOk=hm();store.set("lastOk",MY.lastOk);
+  }catch(e){MY.state=e.auth?"auth":"retry";MY.msg=e.message||"GitHubにつながりませんでした。少し待つと自動で送ります";if(!e.auth)again=30000}
+  finally{MY.busy=false;pendLoad();rebuildMy();showSync();
+    if(again)schedule(again);else if(MY.pending.length&&MY.state==="ok")schedule(500)}}
+async function loadMy(){
+  for(const f of MY_FILES){const c=store.get("cache:"+f,null);MY.cache[f]=c?normDoc(c):emptyDoc()}
+  rebuildMy();
+  for(const f of MY_FILES){
+    try{
+      if(MY.tok){const {doc}=await myRead(f);MY.cache[f]=doc}
+      else{const r=await fetch(`https://raw.githubusercontent.com/${META.repo}/main/my/${f}.json?t=${Date.now()}`,{cache:"no-store"});
+        if(r.ok)MY.cache[f]=normDoc(await r.json());else if(r.status===404)MY.cache[f]=emptyDoc();else continue}
+      store.set("cache:"+f,MY.cache[f]);
+    }catch(e){if(e.auth){MY.state="auth";MY.msg=e.message}}
+  }
+  rebuildMy();showSync();if(MY.pending.length)schedule(500)}
+function showSync(){
+  const b=$("#sync");if(!b)return;const n=MY.pending.length;let cls="",t="";
+  if(!MY.tok)t="見るだけ ・ 保存するには押して設定へ";
+  else if(MY.state==="auth"){cls="ng";t="保存できません（押して設定へ）"}
+  else if(MY.busy){cls="wait";t="保存中…"}
+  else if(n&&(MY.state==="offline"||!navigator.onLine)){cls="wait";t=`未送信 ${n}件（電波が戻ったら送ります）`}
+  else if(n&&MY.state==="retry"){cls="wait";t=`未送信 ${n}件（あとで自動で送ります）`}
+  else if(n){cls="wait";t="保存待ち…"}
+  else{cls="ok";t=MY.lastOk?`保存済み ${MY.lastOk}`:"保存済み"}
+  b.hidden=false;b.className="sync "+cls;$("#sync-t").textContent=t;b.title=MY.msg||"";
+  const pi=$("#pend-info");if(pi)pi.textContent=(n?`この端末に未送信が ${n}件あります。何もしなくても、電波が戻るか次にページを開いたときに送ります。`:"未送信はありません。")+(MY.msg?"　"+MY.msg:"");
+  const en=$("#expnote");if(en){const left=MY.tok&&MY.exp?Math.ceil((new Date(MY.exp+"T23:59:59")-new Date())/864e5):null;
+    en.hidden=!(left!=null&&left<=14);if(!en.hidden)en.innerHTML=left<0?`合言葉の期限が切れています。<a href="#settings">設定</a>の手順で作り直してください`:`合言葉の期限まであと${left}日（${esc(MY.exp)}）。<a href="#settings">設定</a>の手順で作り直してください`}}
+addEventListener("online",()=>{if(MY.pending.length)schedule(300)});
+addEventListener("offline",showSync);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&MY.pending.length)schedule(300)});
+// 表示用：新しいメモ（my/）があればそれ、なければ前のしくみ（notes/）
+function riderNote(key){
+  const g=myRec("riders","grade",key),m=myRec("riders","memo",key),old=NOTES.riders[key]||{};
+  return {grade:g?(g._del?null:g.g):(old.grade||null),memo:m?(m._del?"":m.text||""):(old.memo||"")}}
+function venueMemo(v){const m=myRec("venues","memo",v);return m?(m._del?"":m.text||""):(NOTES.venues[v]||"")}
+
+/* ---------- 設定画面 ---------- */
+function setRes(cls,t){const r=$("#tok-res");r.className="res "+cls;r.textContent=t}
+function showSettings(){
+  $("#tok").value=MY.tok;$("#tok-exp").value=MY.exp||"";
+  if(!MY.tok)setRes("wait","未設定：合言葉を貼ると保存できるようになります");
+  else if(MY.state==="auth")setRes("ng","保存できません："+MY.msg);
+  else setRes("ok","この端末は保存できます");
+  showSync()}
+// 本当に書き込めるかを、確認用の小さなファイル my/_check.json を書いて確かめる（公開リポジトリは読み取りだけの合言葉でも開けるため）
+async function testToken(){
+  const p="/contents/my/_check.json";
+  const g=await gh(p);if(!g.ok&&g.status!==404)throw ghErr(g);
+  const sha=g.ok?(await g.json()).sha:null;
+  const r=await gh(p,{method:"PUT",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({message:"合言葉の確認",content:b64e(JSON.stringify({checked:new Date().toISOString()})),...(sha?{sha}:{})})});
+  if(!r.ok){if(r.status===404){const rr=await gh("");if(rr.ok)throw Object.assign(new Error("合言葉に書き込みの許可がありません。作り方の5（Contents を Read and write）を確認してください"),{auth:true})}throw ghErr(r)}
+  return true}
+$("#tok-show").onclick=()=>{const t=$("#tok"),h=t.type==="password";t.type=h?"text":"password";$("#tok-show").textContent=h?"隠す":"表示する"};
+$("#tok-form").onsubmit=async e=>{e.preventDefault();
+  const v=$("#tok").value.trim();if(!v){setRes("wait","合言葉を貼ってください");return}
+  if(!/^[\x21-\x7e]+$/.test(v)){setRes("ng","合言葉に使えない文字（空白・全角など）が入っています。GitHubでコピーした文字だけを貼ってください");return}
+  const btn=$("#tok-save");btn.disabled=true;setRes("wait","確認中…");
+  const prev=MY.tok;MY.tok=v;
+  try{await testToken();store.set("tok",v);MY.state="";MY.msg="";setRes("ok","つながりました。この端末から保存できます");await loadMy();rerender()}
+  catch(err){MY.tok=prev;setRes("ng",err.auth?err.message:"GitHubにつながりませんでした。電波を確認して、もう一度押してください")}
+  finally{btn.disabled=false;showSync()}};
+$("#tok-exp").onchange=()=>{MY.exp=$("#tok-exp").value;store.set("exp",MY.exp);showSync()};
+$("#sync-now").onclick=()=>{if(!MY.tok){setRes("wait","先に合言葉を貼ってください");return}MY.state="";schedule(0)};
+$("#reload-my").onclick=async()=>{setRes("wait","読み直しています…");await loadMy();showSettings();rerender()};
+$("#tok-del").onclick=()=>{const b=$("#tok-del");
+  if(!b.dataset.armed){b.dataset.armed="1";b.textContent=MY.pending.length?`未送信${MY.pending.length}件も消えます。もう一度押すと消します`:"もう一度押すと消します";return}
+  delete b.dataset.armed;b.textContent="この端末の合言葉を消す";MY.tok="";store.set("tok","");MY.pending=[];store.set("pending",[]);MY.state="";MY.msg="";rebuildMy();showSettings()};
+$("#sync").onclick=()=>{location.hash="#settings"};
+function rerender(){const v=location.hash.slice(1);if(v==="venue")showVenue();else if(v==="riders")showRiders();const k=$("#sheet").dataset.key;if(k&&$("#sheet .sheet"))openRider(k,SHEET_TODAY,true)}
+
 /* ---------- 画面切替 ---------- */
-const VIEWS=["today","trend","venue","riders"];
+const VIEWS=["today","trend","venue","riders","settings"];
 function route(){const h=location.hash.slice(1);const v=VIEWS.includes(h)?h:"today";
+  $("#sheet").innerHTML="";delete $("#sheet").dataset.key;
   VIEWS.forEach(x=>$("#"+x).hidden=x!==v);
   document.querySelectorAll(".bottom a").forEach(a=>a.classList.toggle("on",a.getAttribute("href")==="#"+v));
-  if(v==="trend")showTrend(); if(v==="venue")showVenue(); if(v==="riders")showRiders(); window.scrollTo(0,0);}
+  if(v==="trend")showTrend(); if(v==="venue")showVenue(); if(v==="riders")showRiders(); if(v==="settings")showSettings(); window.scrollTo(0,0);}
 addEventListener("hashchange",route);
 
 /* ---------- 当日予想 ---------- */
@@ -361,32 +558,51 @@ function showManual(D,V,R){const box=$("#manual");box.hidden=false;
     catch(e){$("#mn-msg").textContent="分析できませんでした："+e.message}};}
 
 /* ---------- 選手画面 ---------- */
-async function openRider(key,today){
+let SHEET_TODAY=null,SHEET_DRAFT=null;
+addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#sheet .sheet")){$("#sheet").innerHTML="";delete $("#sheet").dataset.key}});
+async function openRider(key,today,keep){
   if(!key)return;
-  const box=$("#sheet");
-  box.innerHTML=`<div class="sheet-bg"><div class="sheet"><div class="bar"><h2>読み込み中…</h2><button class="close" aria-label="閉じる">×</button></div></div></div>`;
-  bindSheet();
+  const box=$("#sheet");box.dataset.key=key;SHEET_TODAY=today||null;
+  const y=keep&&$("#sheet .sheet")?$("#sheet .sheet").scrollTop:0;
+  if(!keep){box.innerHTML=`<div class="sheet-bg"><div class="sheet"><div class="bar"><h2>読み込み中…</h2><button class="close" aria-label="閉じる">×</button></div></div></div>`;
+  bindSheet();}
   let data=null;try{data=await getJSON(`data/r/${encodeURIComponent(key)}.json`,false)}catch(e){}
   // 選手IDがまだ付いていない古いデータは名前で探す
   if((!data||!data.races?.length)&&today?.name){try{const d2=await getJSON(`data/r/${encodeURIComponent("nm"+today.name.replace(/\s/g,""))}.json`,false);if(d2?.races?.length)data={profile:data?.profile||d2.profile,races:d2.races}}catch(e){}}
   const p=Object.assign({},data?.profile||{},today||{});
-  const n=NOTES.riders[key]||{};
+  const n=riderNote(key);
   const st7=p.st;
-  const tmpl=`# ${p.name||""}（${p.pref||""} ${p.term?p.term+"期":""}）\nS評価: \nメモ:\n`;
+  const ro=!MY.tok;
+  const logs=myList("riders","log").map(([,r])=>r).filter(r=>r.key===key).sort((a,b)=>b._t-a._t).slice(0,10);
   let h=`<div class="bar"><h2>${esc(p.name||"")}</h2><span class="muted">${[p.pref,p.term?p.term+"期":"",p.klass,p.style].filter(Boolean).map(esc).join(" / ")}</span><button class="close" aria-label="閉じる">×</button></div>`;
   if(st7)h+=`<div class="stats"><div><b>${p.score??"—"}</b><span>得点</span></div>${["S","H","B","逃","捲","差","マ"].map((l,i)=>`<div><b>${st7[i]??"—"}</b><span>${l}</span></div>`).join("")}</div>`;
-  h+=`<div class="chips"><span class="muted">S評価</span>${gradeHTML(n.grade)}${p.type?`<span class="chip">${esc(p.type)}</span>`:""}<a class="btn" style="margin-left:auto" href="${editURL("riders",key,tmpl)}" target="_blank" rel="noopener">書き込む</a></div>`;
-  if(n.memo)h+=`<div class="memo">${esc(n.memo)}</div>`;
+  h+=`<div class="chips"><span class="muted">S評価</span>${gradeHTML(n.grade)}${p.type?`<span class="chip">${esc(p.type)}</span>`:""}</div>
+    <div class="gbtns" role="group" aria-label="S評価を選ぶ">${GRADES.map(g=>`<button data-g="${g}" class="${g===n.grade?"on":""}"${ro?" disabled":""}>${g}</button>`).join("")}</div>
+    ${ro?`<div class="muted">書き込むには <a href="#settings">設定</a> で合言葉を貼ってください</div>`:`<div class="muted">押すとすぐ保存。同じものをもう一度押すと消えます</div>`}
+    ${logs.length?`<div class="loglist">変更履歴：${logs.map(l=>`${esc(l.d)} ${esc(l.from||"—")}→${esc(l.to||"—")}`).join("　")}</div>`:""}
+    <h3>メモ</h3><textarea class="ed" id="rd-memo" placeholder="特徴・気づいたこと"${ro?" disabled":""}>${esc(n.memo)}</textarea>
+    <div class="edrow"><button class="btn fill" id="rd-save"${ro?" disabled":""}>メモを保存</button><span class="msg" id="rd-msg"></span></div>`;
   h+=`<h3>過去レース（取り込んだF1・新しい順${data?.races?.length?" "+data.races.length+"件":""}）</h3>`;
   if(!data?.races?.length)h+=`<div class="muted">取り込んだF1戦に、この選手のレースはまだありません</div>`;
   else h+=`<div class="hist">${data.races.map(x=>{const r=x.race;return `<div class="hrow"><div class="hd"><a href="${r[2]}" target="_blank" rel="noopener">${esc(r[0])}</a><small>${esc(r[1])}</small></div>
       <div class="hl">${linesWithSB(r[4],r[5],r[6],r[7],x.car)}</div>
       <div class="hr"><span class="rank ${(+x.rank)>=4||!(+x.rank)?"hot-t":""}">${esc(x.rank||"—")}${+x.rank?"着":""}</span>${comboHTML(r[8],"xs")}<span class="${r[9]>=10000?"hot-t":""}">${yen(r[9])}</span><a class="vlink" href="${r[3]}" target="_blank" rel="noopener">映像</a></div></div>`}).join("")}</div>
       <div class="muted">紫の枠＝この選手。車番の上＝予想印、下＝S・B</div>`;
-  $("#sheet .sheet").innerHTML=h;bindSheet();
+  const sh=$("#sheet .sheet");if(!sh||$("#sheet").dataset.key!==key)return; // 読み込み中に閉じた・別の選手を開いた
+  sh.innerHTML=h;bindSheet();if(keep)sh.scrollTop=y;
+  if(keep&&SHEET_DRAFT!=null&&$("#rd-memo"))$("#rd-memo").value=SHEET_DRAFT;SHEET_DRAFT=null;
+  sh.querySelectorAll(".gbtns button").forEach(b=>b.onclick=()=>{
+    const cur=riderNote(key).grade,g=b.dataset.g,to=g===cur?null:g;
+    const draft=$("#rd-memo")?$("#rd-memo").value:null; // 保存前のメモを消さない
+    const ok=to?myPut("riders","grade",key,{g:to}):myDel("riders","grade",key);
+    if(ok){SHEET_DRAFT=draft;myPut("riders","log",key+"-"+Date.now(),{key,from:cur,to,d:(d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`)(new Date())});openRider(key,today,true);refreshList()}});
+  const sv=$("#rd-save");if(sv)sv.onclick=()=>{const t=$("#rd-memo").value.trim();
+    const ok=t?myPut("riders","memo",key,{text:t}):myDel("riders","memo",key);
+    if(ok){$("#rd-msg").textContent="保存しました（上の表示でGitHubへの送信を確認できます）";refreshList()}};
 }
+function refreshList(){if(location.hash==="#riders")showRiders()}
 function bindSheet(){const bg=$("#sheet .sheet-bg");if(!bg)return;
-  bg.onclick=e=>{if(e.target===bg||e.target.closest(".close"))$("#sheet").innerHTML=""};}
+  bg.onclick=e=>{if(e.target===bg||e.target.closest(".close")){$("#sheet").innerHTML="";delete $("#sheet").dataset.key}};}
 
 /* ---------- 傾向（ページ側で集計） ---------- */
 async function loadTrend(){if(!TREND){TREND=await getJSON("data/trend.json");TREND.ix=Object.fromEntries(TREND.cols.map((c,i)=>[c,i]));TREND.lix=Object.fromEntries(TREND.lcols.map((c,i)=>[c,i]));TREND.rows.forEach((r,i)=>r.__i=i)}return TREND}
@@ -457,15 +673,19 @@ async function showVenue(){
   const bank=bankOf(cur);const base={cls};
   const vr=filterRows({...base,venue:cur}),br=filterRows({...base,bank});
   const V=venueMetrics(vr),B=venueMetrics(br);
-  const memo=NOTES.venues[cur];
+  const memo=venueMemo(cur);const ro=!MY.tok;
   const cmp=(label,k,fmt=pc)=>{const d=(V[k]!=null&&B[k]!=null&&fmt===pc)?V[k]-B[k]:0;return `<tr><td>${label}</td><td class="n"><span class="${Math.abs(d)>=8?(d>0?"up":"down"):""}">${fmt(V[k])}</span></td><td class="n">${fmt(B[k])}</td></tr>`};
-  let h=`<div class="card"><div class="chips"><h2>${esc(cur)}</h2><span class="chip">${bank}</span><a class="btn" style="margin-left:auto" href="${editURL("venues",cur,`# ${cur}\n`)}" target="_blank" rel="noopener">特徴を書き込む</a></div>
-    ${memo?`<div class="memo">${esc(memo)}</div>`:`<div class="muted">まだ特徴が書かれていません</div>`}
+  let h=`<div class="card"><div class="chips"><h2>${esc(cur)}</h2><span class="chip">${bank}</span></div>
+    <h3>特徴</h3><textarea class="ed" id="vn-memo" placeholder="${ro?"まだ特徴が書かれていません":"例：直線が長く差しが届く"}"${ro?" disabled":""}>${esc(memo)}</textarea>
+    <div class="edrow"><button class="btn fill" id="vn-save"${ro?" disabled":""}>特徴を保存</button><span class="msg" id="vn-msg">${ro?`書き込むには <a href="#settings">設定</a> で合言葉を貼ってください`:""}</span></div>
     <div class="tw"><table><thead><tr><th></th><th>${esc(cur)}（${V.n}）</th><th>${bank}平均（${B.n}）</th></tr></thead><tbody>
     ${cmp("Sライン3着内","s_top3")}${cmp("Sライン1着","s_win")}${cmp("Sラインが主導権","tsu")}${cmp("逃げ","nige")}${cmp("捲り","makuri")}${cmp("差し","sashi")}${cmp("◎ライン1着","hon")}${cmp("万車券率","man")}${cmp("3連単中央値","tri",yen)}
     </tbody></table></div><div class="muted">S級・7車立て。周長の平均との差が±8ポイント以上で色付け${V.n<30?"。この場はまだ件数が少ないので参考値です":""}</div></div>`;
   h+=vr.length?statsHTML(computeStats(vr)):"";
   $("#vn-body").innerHTML=h;
+  const sv=$("#vn-save");if(sv)sv.onclick=()=>{const t=$("#vn-memo").value.trim();
+    const ok=t?myPut("venues","memo",cur,{text:t}):myDel("venues","memo",cur);
+    if(ok)$("#vn-msg").textContent="保存しました（上の表示でGitHubへの送信を確認できます）"};
 }
 
 /* ---------- 選手 ---------- */
@@ -480,10 +700,10 @@ async function showRiders(){
   let list;
   if(RF==="today")list=[...tr.values()].map(x=>({key:x.key,name:x.name,pref:x.pref,term:x.term,klass:x.klass,type:x.type,where:x.where,car:x.car,today:x}));
   else list=RIDERS.map(r=>({key:r[0],name:r[1],pref:r[2],term:r[3],klass:r[4],type:r[6],where:tr.get(r[0])?.where}));
-  if(RF==="noted")list=list.filter(x=>NOTES.riders[x.key]);
+  if(RF==="noted")list=list.filter(x=>{const n=riderNote(x.key);return n.grade||n.memo});
   if(q)list=list.filter(x=>(x.name||"").replace(/\s/g,"").includes(q));
   const total=list.length;list=list.slice(0,100);
-  $("#rlist").innerHTML=list.map(x=>{const n=NOTES.riders[x.key]||{};return `<button class="r" data-key="${esc(x.key)}">${x.car?car(x.car):""}<div><div class="nm">${esc(x.name)}</div><div class="meta">${[x.pref,x.term?x.term+"期":"",x.klass,x.type,x.where].filter(Boolean).map(esc).join(" ")}</div></div><div class="right">${gradeHTML(n.grade)}<span class="meta">${n.memo?"メモあり":"未記入"}</span></div></button>`}).join("")||`<div class="empty">見つかりません</div>`;
+  $("#rlist").innerHTML=list.map(x=>{const n=riderNote(x.key);return `<button class="r" data-key="${esc(x.key)}">${x.car?car(x.car):""}<div><div class="nm">${esc(x.name)}</div><div class="meta">${[x.pref,x.term?x.term+"期":"",x.klass,x.type,x.where].filter(Boolean).map(esc).join(" ")}</div></div><div class="right">${gradeHTML(n.grade)}<span class="meta">${n.memo?"メモあり":"未記入"}</span></div></button>`}).join("")||`<div class="empty">見つかりません</div>`;
   $("#rmore").textContent=total>100?`ほか${total-100}人。名前で絞り込んでください`:"";
   $("#rlist").onclick=e=>{const b=e.target.closest(".r");if(!b)return;const t=tr.get(b.dataset.key);openRider(b.dataset.key,t)};
   $("#rf").onclick=e=>{const b=e.target.closest("button");if(!b)return;RF=b.dataset.k;store.set("rf",RF);showRiders()};
@@ -495,6 +715,7 @@ let qt=null;$("#rq").oninput=()=>{clearTimeout(qt);qt=setTimeout(showRiders,200)
   try{META=await getJSON("data/meta.json")}catch(e){$("#race").innerHTML=`<div class="card empty">まだページが作られていません</div>`;return}
   $("#upd").textContent=META.pc?`PC版・${(META.count||0).toLocaleString()}レース（${META.last||""}まで）`:`${META.updated} 更新・${META.count.toLocaleString()}レース`;
   await loadNotes();
+  await loadMy();
   if(META.pc){document.title="F1ライン分析（PC）";showPcBar()}
   const pos=store.get("pos",null);
   if(pos){const di=META.days.indexOf(pos.day);if(di>=0){st.day=di;try{const D=await loadDay(di);const vi=D.venues.findIndex(v=>v.venue===pos.venue);if(vi>=0){st.venue=vi;st.race=pos.race}}catch(e){}}}
