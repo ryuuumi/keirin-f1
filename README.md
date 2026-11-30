@@ -51,7 +51,8 @@ PCのアプリとデータを共有したいとき：
 - 取り込み済みのレースには「過去データの取り込み」が少しずつ値を足します
 
 ## メモ（my/）
-- 選手のS評価・変更履歴・メモ：`my/riders.json`、競輪場の特徴：`my/venues.json`
+- 選手のS評価・変更履歴・まとめ：`my/riders.json`、競輪場の特徴：`my/venues.json`
+- 選手の短評：`my/rnotes.json`（`{k:選手キー, name, d:開催日, place, where, text, c}`）、競輪場の開催ごとの短評：`my/vnotes.json`（`{v:場, d, where, tags, text, c}`）。たまっていくので、S評価とは別のファイルにしている
 - ページの「設定」に合言葉（fine-grained トークン：keirin-f1 の Contents を Read and write）を貼ると、ページから直接保存できます。PCとスマホで同じメモが見えます
 - 形：`{v:1, col:{集まり:{ID:{…, _t:書いた時刻, _del:消したしるし}}}}`。同じIDは `_t` が新しいほうを採り、保存の直前に読み直して合わせます
 - `my/_check.json` は設定画面の「保存して確認」が書く確認用のファイルです
