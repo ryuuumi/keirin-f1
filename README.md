@@ -55,6 +55,10 @@ PCのアプリとデータを共有したいとき：
 - 選手の短評：`my/rnotes.json`（`{k:選手キー, name, d:開催日, place, where, text, c}`）、競輪場の開催ごとの短評：`my/vnotes.json`（`{v:場, d, where, tags, text, c}`）。たまっていくので、S評価とは別のファイルにしている
 - ページの「設定」に合言葉（fine-grained トークン：keirin-f1 の Contents を Read and write）を貼ると、ページから直接保存できます。PCとスマホで同じメモが見えます
 - 形：`{v:1, col:{集まり:{ID:{…, _t:書いた時刻, _del:消したしるし}}}}`。同じIDは `_t` が新しいほうを採り、保存の直前に読み直して合わせます
+- 投票したレースの反省：`my/hansei.json`（ID＝レースID。`{rid,d,venue,bank,no,cat,type,tags,line,bet,inv,pay,hit(true/false/null=結果待ち),text,c}`）
+- レース結果からの気づき：`my/kizuki.json`（`{d,sc:[{k:venue|bank|cat|type|tag,v}],text,c}`。sc が空＝全体。同じ種類の範囲はどれか1つ、種類どうしは全部に当てはまるレースに出す）
+- 番手点数勝負（S級残留の点数勝負中）のチェック：`my/riders.json` の `pn`
+- 番手先輩は年齢で判定（`site_builder.rider_view` が `age` をページに渡す）
 - `my/_check.json` は設定画面の「保存して確認」が書く確認用のファイルです
 - 前のしくみ（`notes/venues/*.md`、`notes/riders/*.md`）のメモは、my/ にまだ無い項目だけ表示に使います
 
