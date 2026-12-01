@@ -161,10 +161,10 @@ def trend_rows(ds: list[dict]) -> dict:
                       low["rank"]] if low and low["rank"] is not None else None,
                      d["s_leader"]])
     # ラインの特徴別の成績用：2車以上のライン1本1行
-    lcols = ["race", "size", "s", "win", "top3", "l12", "bwin", "same", "local", "jiriki"]
+    lcols = ["race", "size", "s", "win", "top3", "l12", "bwin", "same", "local", "jiriki", "kohai"]
     b = lambda v: None if v is None else int(v)
     lrows = [[i, l["size"], int(l["is_s"]), int(l["win"]), int(l["top3"]), int(l["line12"]), int(l["bante_win"]),
-              b(l["same"]), b(l["local"]), b(l["jiriki"])]
+              b(l["same"]), b(l["local"]), b(l["jiriki"]), b(l.get("kohai"))]
              for i, d in enumerate(ds) for l in d["L"] if l["size"] >= 2]
     return dict(cols=cols, rows=rows, lcols=lcols, lrows=lrows, banks=an.BANKS, types=an.line_types_in([d for d in ds if d["n_cars"] == 7]), leaders=an.LEADER_TYPES,
                 categories=kd.CATEGORY_ORDER,
