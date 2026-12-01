@@ -218,6 +218,24 @@ mark{background:var(--hot-soft);color:inherit;border-radius:2px}
 .nstat{font-size:.72rem;font-weight:700;margin-left:auto;color:var(--muted)}
 .nstat.ok{color:var(--accent)}.nstat.wait{color:var(--warn)}.nstat.ng{color:var(--hot)}
 .vlink2{font-size:.76rem;color:var(--muted);overflow-wrap:anywhere}.vlink2 a{font-weight:700;margin-left:4px}
+/* 反省・気づき */
+.pick{display:flex;gap:5px;flex-wrap:wrap}
+.pick button{display:flex;gap:2px;align-items:center;padding:6px 8px;border:2px solid var(--line);border-radius:8px;background:var(--panel);cursor:pointer}
+.pick button.on{border-color:var(--hot);background:var(--hot-soft)}
+.nbox .seg button{padding:8px 0}
+.kpi5{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:6px}
+.kpi5 div{border-left:3px solid var(--accent);padding:2px 6px}
+.kpi5 b{display:block;font-family:var(--f-num);font-size:1.05rem}
+.kpi5 span{font-size:.7rem;color:var(--muted)}
+.waitc{color:var(--warn);font-weight:700}
+.tag.h{border-color:var(--hot);color:var(--hot)}
+.scrow{display:grid;grid-template-columns:2.6em minmax(0,1fr);gap:6px;align-items:start}
+.sclab{font-size:.72rem;color:var(--muted);font-weight:700;padding-top:5px}
+.matchc{font-size:.66rem;font-weight:700;color:var(--me)}
+.ne.hs{border-color:var(--hot)}.ne.kz{border-color:var(--me)}
+.pnrow{display:flex;gap:6px;align-items:center;font-size:.78rem;color:var(--muted)}
+#kzq{margin-top:4px}
+#hs-body{display:flex;flex-direction:column;gap:10px}
 .rd .nb{font-size:.56rem;font-weight:700;color:var(--me);border:1px solid var(--me);border-radius:3px;padding:0 2px;line-height:1.3}
 </style>
 </head>
@@ -266,6 +284,8 @@ mark{background:var(--hot-soft);color:inherit;border-radius:2px}
     </div>
   </section>
 
+  <section id="hansei" hidden><div id="hs-body"></div></section>
+
   <section id="settings" hidden>
     <div class="card set">
       <h2>設定：メモの保存</h2>
@@ -299,7 +319,7 @@ mark{background:var(--hot-soft);color:inherit;border-radius:2px}
   </section>
 </div>
 <div id="sheet"></div>
-<nav class="bottom"><div><a href="#today">当日予想</a><a href="#trend">傾向</a><a href="#venue">競輪場</a><a href="#riders">選手</a><a href="#settings">設定</a></div></nav>
+<nav class="bottom"><div><a href="#today">当日予想</a><a href="#trend">傾向</a><a href="#venue">競輪場</a><a href="#riders">選手</a><a href="#hansei">反省</a><a href="#settings">設定</a></div></nav>
 
 <script>
 const $=s=>document.querySelector(s);
@@ -336,7 +356,7 @@ const gradeHTML=g=>g?`<span class="grade">${g}</span>`:`<span class="grade off">
   ファイルの形：{v:1, col:{集まりの名前:{ID:{…, _t:書いた時刻, _del:消したしるし}}}}
   同じIDは _t が新しいほうを採る。保存の直前に最新を読み直して合わせるので、PCとスマホで書いても消えない */
 // riders/venues＝S評価・まとめ（小さい）、rnotes/vnotes＝短評（たまっていく）。分けておくと、S評価を押すたびに短評全部を読み書きしなくて済む
-const MY_FILES=["riders","venues","rnotes","vnotes"];
+const MY_FILES=["riders","venues","rnotes","vnotes","hansei","kizuki"];
 const MY={tok:store.get("tok",""),exp:store.get("exp",""),cache:{},data:{},pending:store.get("pending",[]),state:"",msg:"",busy:false,timer:null,lastOk:store.get("lastOk","")};
 if(!Array.isArray(MY.pending))MY.pending=[];
 MY.pending.forEach((o,i)=>{if(o&&!o.k)o.k="old"+i});
@@ -522,6 +542,167 @@ document.addEventListener("click",e=>{
   const op=e.target.closest("#race-notes [data-open-rider]");
   if(op&&RACE_CTX){const r=RACE_CTX.R.riders.find(x=>String(x.car)===op.dataset.car);if(r)openRider(r.key,{...r,ctx:raceCtx(RACE_CTX.D,RACE_CTX.V,RACE_CTX.R)})}});
 
+/* ---------- 反省・気づき ----------
+  反省：my/hansei.json の col.h  ID＝レースID（同じレースは1つにまとめ、もう一度開くと直す画面）
+    {rid,d,venue,no,cat,type,tags:[買ったラインの札],line:[車番],bet,inv,pay,hit:true|false|null(結果待ち),text,c}
+  気づき：my/kizuki.json の col.k  {d,sc:[{k:"venue"|"bank"|"cat"|"type"|"tag",v}],text,c}  sc が空＝全体 */
+const ALL_TAGS=["番手自力","同県","地元","番手先輩","番手点数勝負","単騎"];
+const HS={};      // レースごとの「買ったライン・結果・絞り込みの札」
+let HS_OPEN=null,HS_MSG="";
+const yen2=n=>n?Number(n).toLocaleString()+"円":"";
+const toNum=s=>parseInt(String(s||"").replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/[^0-9]/g,""),10)||0;
+function hitRate(a){const d=a.filter(v=>v.hit===true||v.hit===false);return d.length?Math.round(d.filter(v=>v.hit).length/d.length*100)+"%":"—"}
+function roiOf(a){const d=a.filter(v=>(v.hit===true||v.hit===false)&&v.inv>0);const i=d.reduce((s,v)=>s+v.inv,0),p=d.reduce((s,v)=>s+(v.hit?(v.pay||0):0),0);return i?Math.round(p/i*100)+"%":"—"}
+const hsAll=()=>Object.entries(MY.data.hansei?.col?.h||{}).filter(([,r])=>!r._del).map(([id,r])=>({...r,id})).sort(noteSort);
+const kzAll=()=>Object.entries(MY.data.kizuki?.col?.k||{}).filter(([,r])=>!r._del).map(([id,r])=>({...r,id})).sort(noteSort);
+const hsRes=v=>v.hit===true?`<span class="up">的中</span>`:v.hit===false?`<span class="down">不的中</span>`:`<span class="waitc">結果待ち</span>`;
+const scLabel=s=>s.k==="tag"?"札："+s.v:s.v;
+function hsEntry(v,{match=0,tools=false}={}){
+  return `<div class="ne hs"><div class="nd">${md(v.d)} ・ <b>${esc(v.venue||"")} ${esc(v.no||"")}R</b> ${esc(catGroup(v.cat))} ・ ${esc(typeGroup(v.type))} ・ ${hsRes(v)}${v.bet?" ・ 買い目 "+esc(v.bet):""}${v.inv?" ・ 投資 "+yen2(v.inv):""}${v.hit&&v.pay?" ・ 払戻 "+yen2(v.pay):""}${match?` <span class="matchc">札${match}つ一致</span>`:""}</div>
+    <div>${esc(v.text)}</div><div class="vtags">${(v.tags||[]).map(t=>`<span class="vtag">${esc(t)}</span>`).join("")}</div>
+    ${tools&&MY.tok?`<div class="nacts">${v.hit==null?`<button class="btn sm" data-hset="${esc(v.id)}" data-v="1">的中にする</button><button class="btn sm" data-hset="${esc(v.id)}" data-v="0">不的中にする</button>`:""}<button class="btn sm" data-hedit="${esc(v.id)}">直す</button><button class="btn sm" data-hdel="${esc(v.id)}">消す</button></div>`:""}</div>`}
+// 気づきが、このレースに当てはまるか（選んだ範囲すべてに当てはまるとき）
+// 同じ種類の範囲（場が2つなど）はどれか1つに当てはまればよく、種類どうしは全部に当てはまる必要がある
+function kzMatchRace(k,V,R){const tags=new Set((R.lines||[]).flatMap((_,i)=>lineTagList(R,i).map(t=>t[0])));
+  const val={venue:V.venue,bank:V.bank,cat:catGroup(R.category||R.cat),type:typeGroup(R.type)};
+  const by={};for(const s of k.sc||[])(by[s.k]=by[s.k]||[]).push(s.v);
+  return Object.entries(by).every(([kk,vs])=>kk==="tag"?vs.some(v=>tags.has(v)):vs.includes(val[kk]))}
+// 競輪場の画面に出す気づき：場か周長の範囲があり、場・周長の条件がその場に合うもの
+function kzMatchVenue(k,v,bank){const by={};for(const s of k.sc||[])(by[s.k]=by[s.k]||[]).push(s.v);
+  if(!by.venue&&!by.bank)return false;return (!by.venue||by.venue.includes(v))&&(!by.bank||by.bank.includes(bank))}
+function kzEntry(k,tools){return `<div class="ne kz"><div class="nd">${md(k.d)} ・ <b>${(k.sc||[]).length?k.sc.map(s=>esc(scLabel(s))).join("・"):"全体"}</b></div><div>${esc(k.text)}</div>${tools&&MY.tok?`<div class="nacts"><button class="btn sm" data-kdel="${esc(k.id)}">消す</button></div>`:""}</div>`}
+const raceId=(D,V,R)=>String(R.rid||`${D.date}-${V.venue}-${R.no}`);
+/* レース画面の「このレースの反省」 */
+function raceHsHTML(){
+  if(!RACE_CTX)return "";const {D,V,R}=RACE_CTX,id=raceId(D,V,R),ex=myGet("hansei","h",id),s=HS[id]=HS[id]||{buys:[],hit:ex?ex.hit??null:null,sim:null};
+  const tagsOf=i=>lineTagList(R,i).map(t=>t[0]);
+  const curTags=s.buys.length?[...new Set(s.buys.flatMap(tagsOf))]:(ex?.tags||[]); // 2ライン買いなら両方の札
+  const raceTags=[...new Set((R.lines||[]).flatMap((_,i)=>tagsOf(i)))];
+  const simT=s.sim??curTags,cg=catGroup(R.category||R.cat),tg=typeGroup(R.type);
+  const sim=hsAll().filter(v=>v.id!==id&&catGroup(v.cat)===cg&&typeGroup(v.type)===tg).map(v=>({v,m:(v.tags||[]).filter(t=>simT.includes(t)).length})).filter(x=>!simT.length||x.m).sort((a,b)=>b.m-a.m||noteSort(a.v,b.v));
+  const kz=kzAll().filter(k=>kzMatchRace(k,V,R));
+  const open=HS_OPEN===id;
+  let h=`<div class="card" id="race-hs"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h2>このレースの反省</h2>${ex?hsRes(ex):""}<span class="nstat"></span>${MY.tok?`<button class="btn sm add" data-hact="open">${ex?"書いた反省を直す":"投票した・反省を書く"}</button>`:""}</div>`;
+  if(ex&&!open)h+=hsEntry({...ex,id});
+  if(open)h+=`<div class="nbox">
+    <label>買ったライン（押して選ぶ。2つ以上も選べます）</label>
+    <div class="pick">${(R.lines||[]).map((l,i)=>`<button data-hbuy="${i}" class="${s.buys.includes(i)?"on":""}" aria-pressed="${s.buys.includes(i)}">${l.map(c=>car(c,"xs")).join("")}</button>`).join("")}</div>
+    <label>自動で入るもの</label>
+    <div class="vtags"><span class="vtag">${md(D.date)}</span><span class="vtag">${esc(V.venue)} ${R.no}R</span><span class="vtag">${esc(cg)}</span><span class="vtag">${esc(tg)}</span>${curTags.map(t=>`<span class="vtag">${esc(t)}</span>`).join("")}${!s.buys.length&&!ex?`<span class="muted">← ラインを選ぶと札も入ります</span>`:""}</div>
+    <label for="hb">買い目（任意）</label><input id="hb" data-keep="hb-${esc(id)}" value="${esc(dv("hb-"+id,ex?.bet||""))}" placeholder="例：1-2-全">
+    <div class="two"><div><label for="hi">投資額（円・任意）</label><input id="hi" inputmode="numeric" data-keep="hi-${esc(id)}" value="${esc(dv("hi-"+id,ex?.inv?String(ex.inv):""))}" placeholder="例：3000"></div>
+      <div><label for="hp">払戻額（円・任意）</label><input id="hp" inputmode="numeric" data-keep="hp-${esc(id)}" value="${esc(dv("hp-"+id,ex?.pay?String(ex.pay):""))}" placeholder="例：12400"></div></div>
+    <label>結果</label><div class="seg">${[[true,"的中"],[false,"不的中"],[null,"結果待ち"]].map(([v,l])=>`<button data-hhit="${v}" class="${s.hit===v?"on":""}">${l}</button>`).join("")}</div>
+    <label for="ht">反省（なぜ外れたか・何が読めたか）</label><textarea class="ed" id="ht" data-keep="ht-${esc(id)}" maxlength="1000" placeholder="例：番手が離れた。番手自力の同県ラインは連携が甘い">${esc(dv("ht-"+id,ex?.text||""))}</textarea>
+    <div class="pub">公開の場所に保存されます（金額も、URLを知っている人は読めます）</div>
+    <div class="edrow"><button class="btn fill" data-hact="save">${ex?"直した内容を保存":"反省を保存"}</button><button class="btn" data-hact="close">閉じる</button><span class="msg" id="hmsg" role="status"></span></div></div>`;
+  else if(HS_MSG)h+=`<div class="msg">${esc(HS_MSG)}</div>`;
+  if(!MY.tok)h+=`<div class="muted">反省を書くには <a href="#settings">設定</a> で合言葉を貼ってください</div>`;
+  h+=`<h3 style="margin-top:6px">同じ系統の反省</h3><div class="muted">札でも絞る（今日のどのラインの札でも選べます）</div>
+    <div class="vtags">${raceTags.map(t=>`<button class="${simT.includes(t)?"on":""}" data-hsim="${esc(t)}">${esc(t)}</button>`).join("")}</div>
+    <div class="muted">${esc(cg)} × ${esc(tg)}${simT.length?" × 札（"+simT.map(esc).join("・")+"）":""}：${sim.length}件・的中率 ${hitRate(sim.map(x=>x.v))}・回収率 ${roiOf(sim.map(x=>x.v))}（札の一致が多い順）</div>
+    ${sim.slice(0,3).map(x=>hsEntry(x.v,{match:x.m})).join("")||`<div class="muted">この系統の反省はまだありません</div>`}
+    ${sim.length>3?`<a href="#hansei" class="muted" data-hgo="${esc(cg+"|"+tg)}">ほか${sim.length-3}件を反省タブで見る</a>`:""}
+    <h3 style="margin-top:6px">このレースに当てはまる気づき</h3>${kz.map(k=>kzEntry(k)).join("")||`<div class="muted">当てはまる気づきはまだありません</div>`}</div>`;
+  return h}
+function drawRaceHs(){const b=$("#race-hs");if(b){b.outerHTML=raceHsHTML();showSync()}}
+// 札が変わったとき（点数勝負のチェックなど）：レース画面を作り直す（書きかけは DRAFT に残っている）
+function drawRaceAll(){if(RACE_CTX&&$("#race .lines"))showRace(RACE_CTX.D,RACE_CTX.V,RACE_CTX.R);else{drawRaceNotes();drawRaceHs()}}
+document.addEventListener("click",e=>{
+  const box=e.target.closest("#race-hs");if(!box||!RACE_CTX)return;
+  const {D,V,R}=RACE_CTX,id=raceId(D,V,R),s=HS[id];
+  const b=e.target.closest("[data-hbuy],[data-hhit],[data-hsim],[data-hact],[data-hgo]");if(!b)return;
+  if(b.dataset.hgo){HT.grp=b.dataset.hgo;HT.tag="";HT.wait=false;return}
+  if(b.dataset.hbuy!=null){const n=+b.dataset.hbuy,k=s.buys.indexOf(n);k<0?s.buys.push(n):s.buys.splice(k,1);s.buys.sort();s.sim=null;drawRaceHs();return}
+  if(b.dataset.hhit!=null){s.hit=b.dataset.hhit==="true"?true:b.dataset.hhit==="false"?false:null;drawRaceHs();return}
+  if(b.dataset.hsim!=null){const cur=[...(s.sim??(s.buys.length?[...new Set(s.buys.flatMap(i=>lineTagList(R,i).map(t=>t[0])))]:(myGet("hansei","h",id)?.tags||[])))];const i=cur.indexOf(b.dataset.hsim);i<0?cur.push(b.dataset.hsim):cur.splice(i,1);s.sim=cur;drawRaceHs();return}
+  const act=b.dataset.hact;
+  if(act==="open"){HS_OPEN=HS_OPEN===id?null:id;HS_MSG="";const ex=myGet("hansei","h",id);HS[id]={buys:[],hit:ex?ex.hit??null:null,sim:null}; // 開くたびに保存済みの値から始める（反省タブで直した結果を戻さない）
+    if(ex)["hb-","hi-","hp-","ht-"].forEach(p=>delete DRAFT[p+id]);drawRaceHs();return}
+  if(act==="close"){HS_OPEN=null;drawRaceHs();return}
+  if(act==="save"){const ex=myGet("hansei","h",id),m=$("#hmsg");
+    const text=(DRAFT["ht-"+id]??$("#ht")?.value??"").trim();if(!text){m.textContent="反省を入力してください";m.classList.add("ng");return}
+    const inv=toNum(DRAFT["hi-"+id]??$("#hi")?.value),pay=toNum(DRAFT["hp-"+id]??$("#hp")?.value);
+    if(s.hit===true&&inv&&!pay){m.textContent="的中のときは払戻額も入れてください（回収率の計算に使います）";m.classList.add("ng");return}
+    const rec={...(ex?plain(ex):{}),rid:id,d:D.date||ymd(new Date()),venue:V.venue,bank:V.bank,no:R.no,cat:R.category||R.cat||"",type:R.type||"",
+      tags:s.buys.length?[...new Set(s.buys.flatMap(i=>lineTagList(R,i).map(t=>t[0])))]:(ex?.tags||[]),line:s.buys.length?s.buys.map(i=>R.lines[i]):(ex?.line||[]),
+      bet:(DRAFT["hb-"+id]??$("#hb")?.value??"").trim(),inv,pay:s.hit===true?pay:0,hit:s.hit,text,c:ex?.c||Date.now()};
+    if(myPut("hansei","h",id,rec)){dropDraft("-"+id);HS_OPEN=null;HS_MSG="";drawRaceHs()}}});
+/* 反省タブ */
+const HT={grp:null,tag:"",wait:false,edit:null,q:""};
+let KZ_SC=[];
+function showHansei(){
+  const all=hsAll(),done=all.filter(v=>v.hit!=null),wait=all.filter(v=>v.hit==null);
+  const g={};all.forEach(v=>{const k=catGroup(v.cat)+"|"+typeGroup(v.type);(g[k]=g[k]||[]).push(v)});
+  if(HT.grp&&!g[HT.grp])HT.grp=null;
+  const shown=all.filter(v=>(!HT.grp||catGroup(v.cat)+"|"+typeGroup(v.type)===HT.grp)&&(!HT.tag||(v.tags||[]).includes(HT.tag))&&(!HT.wait||v.hit==null));
+  const ro=!MY.tok;
+  let h=`<div class="card"><h2>反省の積み上げ</h2>
+    <div class="kpi5"><div><span>反省</span><b>${all.length}</b></div><div><span>的中</span><b>${done.filter(v=>v.hit).length}</b></div><div><span>的中率</span><b>${hitRate(all)}</b></div><div><span>回収率</span><b>${roiOf(all)}</b></div><div><span>結果待ち</span><b>${wait.length}</b></div></div>
+    <div class="vtags"><button class="${HT.wait?"on":""}" data-ht="wait">結果待ちだけ ${all.filter(v=>v.hit==null&&(!HT.grp||catGroup(v.cat)+"|"+typeGroup(v.type)===HT.grp)&&(!HT.tag||(v.tags||[]).includes(HT.tag))).length}件</button></div>
+    <h3>系統ごと（押すと下を絞り込み）</h3>
+    <div class="tw"><table><thead><tr><th>種別</th><th>並び</th><th>件数</th><th>的中</th><th>的中率</th><th>回収率</th></tr></thead><tbody>
+    ${Object.entries(g).sort((a,b)=>b[1].length-a[1].length).map(([k,a])=>{const [c,t]=k.split("|");return `<tr class="${HT.grp===k?"bk":""}" data-hgrp="${esc(k)}" style="cursor:pointer"><td>${esc(c)}</td><td>${esc(t)}</td><td class="n">${a.length}</td><td class="n">${a.filter(v=>v.hit).length}</td><td class="n">${hitRate(a)}</td><td class="n">${roiOf(a)}</td></tr>`}).join("")||`<tr><td colspan="6" class="muted">まだ反省がありません。当日予想のレース画面の「投票した・反省を書く」から書けます</td></tr>`}
+    </tbody></table></div>
+    <div class="muted">買ったラインの札で絞り込み</div>
+    <div class="vtags"><button class="${!HT.tag?"on":""}" data-htag="">すべて</button>${ALL_TAGS.map(t=>`<button class="${HT.tag===t?"on":""}" data-htag="${esc(t)}">${esc(t)}</button>`).join("")}</div>
+    <div class="muted">${HT.grp?esc(HT.grp.replace("|"," × ")):"すべて"}${HT.tag?" × "+esc(HT.tag):""}${HT.wait?" × 結果待ち":""}：${shown.length}件・的中率 ${hitRate(shown)}・回収率 ${roiOf(shown)}${HT.grp||HT.tag||HT.wait?` <button class="btn sm" data-ht="clear">絞り込みを外す</button>`:""}</div>
+    <div>${shown.map(v=>HT.edit===v.id?hsEditHTML(v):hsEntry(v,{tools:true})).join("")||`<div class="muted">該当する反省はありません</div>`}</div>
+    <div class="muted">的中率は結果待ちを除いて計算。回収率は結果が出ていて投資額を入れた反省だけで計算。種別は 予選／初日特選／準決勝／決勝／負け戦（一般・選抜・特選）にまとめています。</div></div>`;
+  // 気づき
+  const venues=[...new Set([...(TREND?.venues||[]),...Object.values(DAYS).flatMap(D=>D.venues.map(v=>v.venue))])];
+  const cands=[...["333m","400m","500m"].map(v=>({k:"bank",v})),...["予選","初日特選","準決勝","決勝","負け戦"].map(v=>({k:"cat",v})),...TYPE_G.map(v=>({k:"type",v})),...ALL_TAGS.map(v=>({k:"tag",v}))];
+  const has=s=>KZ_SC.some(x=>x.k===s.k&&x.v===s.v);
+  const kz=kzAll().filter(k=>!HT.q||(k.text+(k.sc||[]).map(scLabel).join("")).includes(HT.q));
+  h+=`<div class="card" id="kz-card"><div style="display:flex;align-items:center;gap:8px"><h2>レース結果からの気づき</h2><span class="nstat"></span></div>
+    ${ro?`<div class="muted">書くには <a href="#settings">設定</a> で合言葉を貼ってください</div>`:`<div class="nbox">
+      <label>当てはまる範囲（いくつでも。選ばなければ「全体」）</label>
+      ${[["bank","周長"],["cat","種別"],["type","並び"],["tag","札"]].map(([kk,lab])=>`<div class="scrow"><span class="sclab">${lab}</span><div class="vtags">${cands.filter(s=>s.k===kk).map(s=>`<button class="${has(s)?"on":""}" data-ksc="${esc(s.k)}|${esc(s.v)}">${esc(s.v)}</button>`).join("")}</div></div>`).join("")}
+      <div class="edrow"><label for="kzv" style="margin:0">場</label><input id="kzv" list="kzvl" data-keep="kzv" value="${esc(dv("kzv"))}" placeholder="例：平塚" style="width:9em"><datalist id="kzvl">${venues.map(v=>`<option value="${esc(v)}">`).join("")}</datalist><button class="btn sm" data-kact="addv">場を足す</button></div>
+      ${KZ_SC.filter(s=>s.k==="venue").length?`<div class="vtags">${KZ_SC.filter(s=>s.k==="venue").map(s=>`<button class="on" data-ksc="venue|${esc(s.v)}">${esc(s.v)} ×</button>`).join("")}</div>`:""}
+      <textarea class="ed" id="kzt" data-keep="kzt" maxlength="1000" placeholder="例：準決勝の三分戦は、Sを取ったラインの番手が1着になりやすい">${esc(dv("kzt"))}</textarea>
+      <div class="pub">公開の場所に保存されます</div>
+      <div class="edrow"><button class="btn fill" data-kact="save">気づきを保存</button><span class="msg" id="kzmsg" role="status"></span></div></div>`}
+    <input type="search" id="kzq" placeholder="気づきを言葉で探す" value="${esc(HT.q)}" autocomplete="off" aria-label="気づきを探す">
+    <div id="kzlist">${kz.map(k=>kzEntry(k,true)).join("")||`<div class="muted">${HT.q?"見つかりません":"まだ気づきがありません"}</div>`}</div>
+    <div class="muted">選んだ範囲の<b>すべて</b>に当てはまるレースの画面に出ます（例：「準決勝」と「三分戦」なら、準決勝の三分戦にだけ）。場や周長の気づきは競輪場の画面にも出ます。</div></div>`;
+  $("#hs-body").innerHTML=h;showSync();
+  const q=$("#kzq");const sq=()=>{HT.q=q.value.trim();const p=q.selectionStart;showHansei();const n=$("#kzq");n.focus();n.setSelectionRange(p,p)};
+  q.addEventListener("input",e=>{if(!e.isComposing)sq()});q.addEventListener("compositionend",sq);
+}
+function hsEditHTML(v){const id=v.id;return `<div class="nbox">
+  <div class="nd">${md(v.d)} ・ <b>${esc(v.venue||"")} ${esc(v.no||"")}R</b> ${esc(catGroup(v.cat))} ・ ${esc(typeGroup(v.type))}</div>
+  <label>結果</label><div class="seg">${[["true","的中"],["false","不的中"],["null","結果待ち"]].map(([x,l])=>`<button data-ehit="${x}" class="${String(HT.ehit===undefined?v.hit:HT.ehit)===x?"on":""}">${l}</button>`).join("")}</div>
+  <label>買い目</label><input data-keep="eb-${esc(id)}" value="${esc(dv("eb-"+id,v.bet||""))}">
+  <div class="two"><div><label>投資額（円）</label><input inputmode="numeric" data-keep="ei-${esc(id)}" value="${esc(dv("ei-"+id,v.inv?String(v.inv):""))}"></div><div><label>払戻額（円）</label><input inputmode="numeric" data-keep="ep-${esc(id)}" value="${esc(dv("ep-"+id,v.pay?String(v.pay):""))}"></div></div>
+  <label>反省</label><textarea class="ed" data-keep="et-${esc(id)}" maxlength="1000">${esc(dv("et-"+id,v.text||""))}</textarea>
+  <div class="edrow"><button class="btn fill" data-esave="${esc(id)}">直した内容を保存</button><button class="btn" data-ecancel="${esc(id)}">やめる</button><span class="msg" id="emsg"></span></div></div>`}
+document.addEventListener("click",e=>{
+  if(!e.target.closest("#hs-body"))return;
+  const b=e.target.closest("button,[data-hgrp]");if(!b)return;const d=b.dataset;
+  if(d.ht==="wait"){HT.wait=!HT.wait;showHansei();return}
+  if(d.ht==="clear"){HT.grp=null;HT.tag="";HT.wait=false;showHansei();return}
+  if(d.hgrp!=null){HT.grp=HT.grp===d.hgrp?null:d.hgrp;showHansei();return}
+  if(d.htag!=null){HT.tag=d.htag;showHansei();return}
+  if(d.hset){const v=myGet("hansei","h",d.hset);if(!v)return;const hit=d.v==="1";
+    if(hit&&v.inv){HT.edit=d.hset;HT.ehit=true;showHansei();const m=$("#emsg");if(m){m.textContent="払戻額を入れて保存してください（回収率に使います）";m.classList.add("ng")}const pi=document.querySelector(`#hs-body [data-keep="ep-${CSS.escape(d.hset)}"]`);if(pi)pi.focus();return}
+    if(myPut("hansei","h",d.hset,{...plain(v),hit,pay:hit?(v.pay||0):0}))showHansei();return}
+  if(d.hedit){HT.edit=d.hedit;HT.ehit=undefined;showHansei();return}
+  if(d.ecancel){dropDraft("-"+d.ecancel);HT.edit=null;HT.ehit=undefined;showHansei();return}
+  if(d.ehit!=null){HT.ehit=d.ehit==="true"?true:d.ehit==="false"?false:null;showHansei();return}
+  if(d.esave){const id=d.esave,v=myGet("hansei","h",id);if(!v)return;const m=$("#emsg");
+    const hit=HT.ehit===undefined?v.hit:HT.ehit,text=(DRAFT["et-"+id]??v.text).trim(),inv=toNum(DRAFT["ei-"+id]??v.inv),pay=toNum(DRAFT["ep-"+id]??v.pay);
+    if(!text){m.textContent="空にはできません。消すときは「消す」を押してください";m.classList.add("ng");return}
+    if(hit===true&&inv&&!pay){m.textContent="的中のときは払戻額も入れてください";m.classList.add("ng");return}
+    if(myPut("hansei","h",id,{...plain(v),hit,text,bet:(DRAFT["eb-"+id]??v.bet??"").trim(),inv,pay:hit===true?pay:0})){dropDraft("-"+id);HT.edit=null;HT.ehit=undefined;showHansei()}return}
+  if(d.hdel){if(b.dataset.armed){if(myDel("hansei","h",d.hdel))showHansei();return}b.dataset.armed="1";b.textContent="もう一度押すと消えます";clearTimeout(armTimer);armTimer=setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent="消す"}},3000);return}
+  if(d.ksc){const [k,...r]=d.ksc.split("|"),v=r.join("|"),i=KZ_SC.findIndex(x=>x.k===k&&x.v===v);i<0?KZ_SC.push({k,v}):KZ_SC.splice(i,1);showHansei();return}
+  if(d.kact==="addv"){const v=$("#kzv").value.trim();delete DRAFT.kzv;if(v&&!KZ_SC.some(x=>x.k==="venue"&&x.v===v))KZ_SC.push({k:"venue",v});showHansei();return}
+  if(d.kact==="save"){const t=(DRAFT["kzt"]??$("#kzt").value).trim(),m=$("#kzmsg");if(!t){m.textContent="気づきを入力してください";m.classList.add("ng");return}
+    if(myPut("kizuki","k","k-"+opKey(),{d:ymd(new Date()),sc:KZ_SC.map(x=>({...x})),text:t,c:Date.now()})){delete DRAFT.kzt;KZ_SC=[];showHansei();const mm=$("#kzmsg");if(mm)mm.textContent="保存しました"}return}
+  if(d.kdel){if(b.dataset.armed){if(myDel("kizuki","k",d.kdel))showHansei();return}b.dataset.armed="1";b.textContent="もう一度押すと消えます";clearTimeout(armTimer);armTimer=setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent="消す"}},3000);return}
+});
+
 /* ---------- 設定画面 ---------- */
 function setRes(cls,t){const r=$("#tok-res");r.className="res "+cls;r.textContent=t}
 function showSettings(){
@@ -555,15 +736,15 @@ $("#tok-del").onclick=()=>{const b=$("#tok-del");
   if(!b.dataset.armed){b.dataset.armed="1";b.textContent=MY.pending.length?`未送信${MY.pending.length}件も消えます。もう一度押すと消します`:"もう一度押すと消します";return}
   delete b.dataset.armed;b.textContent="この端末の合言葉を消す";MY.tok="";store.set("tok","");MY.pending=[];store.set("pending",[]);MY.state="";MY.msg="";OPEN_BOX=null;rebuildMy();showSettings();rerender()};
 $("#sync").onclick=()=>{location.hash="#settings"};
-function rerender(){const v=location.hash.slice(1);if(v==="venue")showVenue();else if(v==="riders")showRiders();drawRaceNotes();const k=$("#sheet").dataset.key;if(k&&$("#sheet .sheet"))openRider(k,SHEET_TODAY,true)}
+function rerender(){const v=location.hash.slice(1);if(v==="venue")showVenue();else if(v==="riders")showRiders();else if(v==="hansei")showHansei();drawRaceNotes();drawRaceHs();const k=$("#sheet").dataset.key;if(k&&$("#sheet .sheet"))openRider(k,SHEET_TODAY,true)}
 
 /* ---------- 画面切替 ---------- */
-const VIEWS=["today","trend","venue","riders","settings"];
+const VIEWS=["today","trend","venue","riders","hansei","settings"];
 function route(){const h=location.hash.slice(1);const v=VIEWS.includes(h)?h:"today";
   $("#sheet").innerHTML="";delete $("#sheet").dataset.key;
   VIEWS.forEach(x=>$("#"+x).hidden=x!==v);
   document.querySelectorAll(".bottom a").forEach(a=>a.classList.toggle("on",a.getAttribute("href")==="#"+v));
-  if(v==="trend")showTrend(); if(v==="venue")showVenue(); if(v==="riders")showRiders(); if(v==="settings")showSettings(); window.scrollTo(0,0);}
+  if(v==="trend")showTrend(); if(v==="venue")showVenue(); if(v==="riders")showRiders(); if(v==="settings")showSettings(); if(v==="hansei")showHansei(); if(v==="today"){drawRaceNotes();drawRaceHs()} window.scrollTo(0,0);}
 addEventListener("hashchange",route);
 
 /* ---------- 当日予想 ---------- */
@@ -599,8 +780,8 @@ function showRace(D,V,R){
     <div class="chips"><span class="chip">${V.bank}</span><span class="chip">${esc(R.cls)}</span><span class="chip">${esc(R.category)}</span>${R.type?`<span class="chip">${esc(R.type.includes("(")?R.type:R.type+" "+shape)}</span>`:""}${low?`<span class="chip hot">最低得点 ${R.riders.filter(r=>r.score===low).map(r=>r.car+"番").join("")}</span>`:""}</div>`;
   if(R.res)h+=`<button class="tog ${st.same?"on":""}" id="tog-same"><span class="sw"></span>同じ種別（${esc(R.category)}）だけで照合</button>`;
   if(R.lines.length){
-    h+=`<div class="lines">${R.lines.map((l,i)=>{const ld=RD[l[0]]?.type;return `<div class="ln ${sIdx===i?"s":""}" data-i="${i}" role="button" tabindex="0">${ld&&l.length>0?`<span class="ltype">${esc(ld)}</span>`:""}<div class="cars">${l.map(c=>{const r=RD[c]||{};const sh=r.st?`H${r.st[1]} B${r.st[2]}`:(r.score??"");return `<div class="rd"><span class="mk">${esc(r.mark||"")}</span>${car(c)}${r.name?`<button class="nm" data-key="${esc(r.key||"")}" data-car="${c}">${esc((r.name||"").split(/\s/)[0])}</button>`:""}${r.pref?`<span class="pf ${r.pref===R.vpref?"loc":""}">${esc(r.pref)}</span>`:""}<span class="${r.score===low?"low":""}">${sh}</span>${r.key&&notesOf(r.key).length?`<span class="nb" title="短評あり">短評${notesOf(r.key).length}</span>`:""}</div>`}).join("")}</div>${tagsHTML(R.tags&&R.tags[i])}<span class="stag">${sIdx===i?"S":""}</span></div>`}).join("")}</div>
-      <div class="hint">ラインをタップでSを切り替え・名前をタップで選手の過去レース<br>札：同県＝同じ府県が2人以上／地元＝開催場の県の選手がいる（緑字）／番手自力＝番手がH・Bを2回以上</div>`;
+    h+=`<div class="lines">${R.lines.map((l,i)=>{const ld=RD[l[0]]?.type;return `<div class="ln ${sIdx===i?"s":""}" style="flex-grow:${Math.max(1,l.length)}" data-i="${i}" role="button" tabindex="0">${ld&&l.length>0?`<span class="ltype">${esc(ld)}</span>`:""}<div class="cars">${l.map(c=>{const r=RD[c]||{};const sh=r.st?`H${r.st[1]} B${r.st[2]}`:(r.score??"");return `<div class="rd"><span class="mk">${esc(r.mark||"")}</span>${car(c)}${r.name?`<button class="nm" data-key="${esc(r.key||"")}" data-car="${c}">${esc((r.name||"").split(/\s/)[0])}</button>`:""}${r.pref?`<span class="pf ${r.pref===R.vpref?"loc":""}">${esc(r.pref)}</span>`:""}<span class="${r.score===low?"low":""}">${sh}</span>${r.key&&notesOf(r.key).length?`<span class="nb" title="短評あり">短評${notesOf(r.key).length}</span>`:""}</div>`}).join("")}</div>${lineTagsHTML(R,i)}<span class="stag">${sIdx===i?"S":""}</span></div>`}).join("")}</div>
+      <div class="hint">ラインをタップでSを切り替え・名前をタップで選手の過去レース<br>札：同県＝同じ府県が2人以上／地元＝開催場の県の選手がいる（緑字）／番手自力＝番手がH・Bを2回以上／番手先輩＝番手が先頭より年上／番手点数勝負＝番手がS級残留の点数勝負中（選手の画面で付ける）</div>`;
   }
   if(!R.res){h+=`<div class="empty">${R.cls==="ガールズ"?"ガールズは分析の対象外です":"並び予想がまだ出ていません"}${META.pc&&R.cls!=="ガールズ"?"。下の「並びを手入力」で分析できます":""}</div></div>`;$("#race").innerHTML=h;$("#rr").innerHTML="";$("#stick").hidden=true;bindRace(D,V,R);return}
   const res=R.res[st.s+(st.same?"":"a")]||R.res[st.same?"n":"na"];
@@ -622,7 +803,7 @@ function showRace(D,V,R){
   h+=`<div class="card"><h2>多い着順（当日の車番）</h2>${a.tri.length?patRows(a.tri):`<div class="muted">当日の車番に置き換えられる着順がありません</div>`}
       <div class="muted">過去レースの1〜3着を「どのラインの何番手か」に直して置き換え（${a.n_conv}/${a.n}件）</div></div>`;
   h+=`<div class="card"><h2>ラインごとの成績</h2><table><thead><tr><th>ライン</th><th>1着</th><th>3着内</th><th>主導権</th></tr></thead><tbody>
-      ${R.lines.map((l,i)=>`<tr><td>${l.map(c=>car(c)).join("")}${sIdx===i?" S":""}${tagsHTML(R.tags&&R.tags[i],true)}</td><td class="n">${pc(a.lines[i]?.win)}</td><td class="n">${pc(a.lines[i]?.top3)}</td><td class="n">${pc(a.lines[i]?.lead)}</td></tr>`).join("")}
+      ${R.lines.map((l,i)=>`<tr><td>${l.map(c=>car(c)).join("")}${sIdx===i?" S":""}${lineTagsHTML(R,i,true)}</td><td class="n">${pc(a.lines[i]?.win)}</td><td class="n">${pc(a.lines[i]?.top3)}</td><td class="n">${pc(a.lines[i]?.lead)}</td></tr>`).join("")}
       </tbody></table>
       ${a.exacta.length?`<h3>2車単の参考</h3><table><tbody>${a.exacta.map(x=>`<tr><td>${comboHTML(x[0],"")}</td><td class="n">${x[1]}件</td><td class="n">3連単中央値 ${yen(x[2])}</td></tr>`).join("")}</tbody></table>`:""}</div>`;
   h+=`<div class="card"><h2>万車券になったときの着順</h2>${a.manken_tri.length?patRows(a.manken_tri,true):`<div class="muted">万車券はありませんでした</div>`}</div>`;
@@ -644,8 +825,11 @@ function setStick(D,V,R){const bar=$("#stick");const lines=$("#race .lines");
 function bindRace(D,V,R){
   document.querySelectorAll("#race .ln").forEach(b=>b.onclick=e=>{if(e.target.closest(".nm"))return;const i=b.dataset.i;st.s=st.s===i?"n":i;showRace(D,V,R)});
   document.querySelectorAll("#race .nm").forEach(b=>b.onclick=e=>{e.stopPropagation();const r=R.riders.find(x=>x.car==b.dataset.car);openRider(r.key,{...r,ctx:raceCtx(D,V,R)})});
-  if(RACE_CTX?.R!==R)OPEN_BOX=null;
-  RACE_CTX={D,V,R};if(!$("#race-notes")&&R.riders?.length){$("#race").insertAdjacentHTML("beforeend",raceNotesHTML());showSync()}
+  if(RACE_CTX?.R!==R){OPEN_BOX=null;HS_OPEN=null;HS_MSG="";for(const k in HS)delete HS[k]} // 手入力の並びなどで、選んだラインの番号を持ち越さない
+  RACE_CTX={D,V,R};
+  if(!$("#race-notes")&&R.riders?.length)$("#race").insertAdjacentHTML("beforeend",raceNotesHTML());
+  if(!$("#race-hs")&&R.lines?.length)$("#race").insertAdjacentHTML("beforeend",raceHsHTML());
+  showSync();
   document.querySelectorAll("#race .seg button").forEach(b=>b.onclick=()=>{st.scope=b.dataset.k;showRace(D,V,R)});
   const t=$("#tog-same");if(t)t.onclick=()=>{st.same=!st.same;store.set("same",st.same);showRace(D,V,R)};
   const rb=$("#pc-rebuild");if(rb)rb.onclick=async()=>{rb.disabled=true;rb.textContent="作り直し中…";
@@ -654,6 +838,22 @@ function bindRace(D,V,R){
   const um=$("#pc-unmanual");if(um)um.onclick=()=>{st.manual=null;st.s="n";st.scope=null;showToday()};
 }
 
+/* ラインの札：今までの3つ（同県・地元・番手自力）＋ 番手先輩（年齢）・番手点数勝負（自分で付ける）・単騎
+   番手＝ラインの2番目の車（analysis.py の line_features と同じ決め方） */
+const pnOn=key=>!!(key&&myGet("riders","pn",key));
+function lineTagList(R,i){
+  const l=R.lines?.[i]||[];if(l.length<2)return l.length?[["単騎",""]]:[];
+  const RD=Object.fromEntries((R.riders||[]).map(r=>[r.car,r])),a=RD[l[0]]||{},b=RD[l[1]]||{},t=R.tags?.[i]||{},out=[];
+  if(t.same)out.push(["同県",""]);if(t.local)out.push(["地元",""]);if(t.jiriki)out.push(["番手自力","w"]);
+  if(a.age&&b.age&&b.age>a.age)out.push(["番手先輩","w"]);
+  if(pnOn(b.key))out.push(["番手点数勝負","h"]);
+  return out}
+function lineTagsHTML(R,i,inline){const x=lineTagList(R,i).map(([n,c])=>`<span class="tag ${c}">${esc(n)}</span>`);
+  return inline?(x.length?" "+x.join(" "):""):`<div class="tags">${x.join("")}</div>`}
+// 種別・並びのまとめ方（保存は元の値のまま、表示と集計でまとめる）
+function catGroup(c){c=String(c||"");if(/初.*特選/.test(c))return "初日特選";if(c.includes("準決"))return "準決勝";if(c.includes("決勝"))return "決勝";if(c.includes("予選"))return "予選";if(/一般|選抜|特選/.test(c))return "負け戦";return c||"その他"}
+const TYPE_G=["三分戦(単騎あり)","三分戦","二分戦コマ切れ","二分戦","超コマ切れ","その他"];
+function typeGroup(t){t=String(t||"");return TYPE_G.find(g=>t.startsWith(g))||t||"その他"}
 function tagsHTML(t,inline){if(!t)return inline?"":`<div class="tags"></div>`;const x=[];if(t.same)x.push(`<span class="tag">同県</span>`);if(t.local)x.push(`<span class="tag">地元</span>`);if(t.jiriki)x.push(`<span class="tag w">番手自力</span>`);
   return inline?(x.length?" "+x.join(" "):""):`<div class="tags">${x.join("")}</div>`}
 
@@ -699,6 +899,7 @@ async function openRider(key,today,keep){
     <div class="gbtns" role="group" aria-label="S評価を選ぶ">${GRADES.map(g=>`<button data-g="${g}" class="${g===n.grade?"on":""}"${ro?" disabled":""}>${g}</button>`).join("")}</div>
     ${ro?`<div class="muted">書き込むには <a href="#settings">設定</a> で合言葉を貼ってください</div>`:`<div class="muted">押すとすぐ保存。同じものをもう一度押すと消えます</div>`}
     ${logs.length?`<div class="loglist">変更履歴：${logs.map(l=>`${esc(l.d)} ${esc(l.from||"—")}→${esc(l.to||"—")}`).join("　")}</div>`:""}
+    <label class="pnrow"><input type="checkbox" id="rd-pn"${pnOn(key)?" checked":""}${ro?" disabled":""}> S級残留の点数勝負中（番手のとき「番手点数勝負」の札が付きます）</label>
     <h3>まとめ</h3><textarea class="ed" id="rd-memo" data-keep="rdm-${esc(key)}" placeholder="この選手はこういう選手、というまとめ（上書きしていきます）"${ro?" disabled":""}>${esc(ro?n.memo:dv("rdm-"+key,n.memo))}</textarea>
     <div class="edrow"><button class="btn fill" id="rd-save"${ro?" disabled":""}>まとめを保存</button><span class="msg" id="rd-msg"></span></div>
     <div id="rd-notes">${sheetNotesHTML(key,p.name||"",today?.ctx)}</div>`;
@@ -714,6 +915,7 @@ async function openRider(key,today,keep){
     const cur=riderNote(key).grade,g=b.dataset.g,to=g===cur?null:g;
     const ok=to?myPut("riders","grade",key,{g:to}):myDel("riders","grade",key);
     if(ok){myPut("riders","log",key+"-"+Date.now(),{key,from:cur,to,d:(d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`)(new Date())});openRider(key,today,true);refreshList()}});
+  const pn=$("#rd-pn");if(pn)pn.onchange=()=>{const ok=pn.checked?myPut("riders","pn",key,{on:true,name:p.name||""}):myDel("riders","pn",key);if(!ok)pn.checked=!pn.checked;else drawRaceAll()};
   const sv=$("#rd-save");if(sv)sv.onclick=()=>{const t=$("#rd-memo").value.trim();
     const ok=t?myPut("riders","memo",key,{text:t}):myDel("riders","memo",key);
     if(ok){delete DRAFT["rdm-"+key];$("#rd-msg").textContent="保存しました（上の表示でGitHubへの送信を確認できます）";refreshList()}};
@@ -816,6 +1018,7 @@ async function showVenue(){
     <h3>特徴（まとめ）</h3><textarea class="ed" id="vn-memo" data-keep="vnm-${esc(cur)}" placeholder="${ro?"まだ特徴が書かれていません":"例：直線が長く差しが届く（上書きしていきます）"}"${ro?" disabled":""}>${esc(dv("vnm-"+cur,memo))}</textarea>
     <div class="edrow"><button class="btn fill" id="vn-save"${ro?" disabled":""}>特徴を保存</button><span class="msg" id="vn-msg">${ro?`書き込むには <a href="#settings">設定</a> で合言葉を貼ってください`:""}</span></div>
     <div id="vn-notes">${venueNotesHTML(cur)}</div>
+    ${(()=>{const ks=kzAll().filter(k=>kzMatchVenue(k,cur,bank));return ks.length?`<h3 style="margin-top:6px">この場・${esc(bank)}の気づき</h3>${ks.map(k=>kzEntry(k)).join("")}`:""})()}
     <div class="tw"><table><thead><tr><th></th><th>${esc(cur)}（${V.n}）</th><th>${bank}平均（${B.n}）</th></tr></thead><tbody>
     ${cmp("Sライン3着内","s_top3")}${cmp("Sライン1着","s_win")}${cmp("Sラインが主導権","tsu")}${cmp("逃げ","nige")}${cmp("捲り","makuri")}${cmp("差し","sashi")}${cmp("◎ライン1着","hon")}${cmp("万車券率","man")}${cmp("3連単中央値","tri",yen)}
     </tbody></table></div><div class="muted">S級・7車立て。周長の平均との差が±8ポイント以上で色付け${V.n<30?"。この場はまだ件数が少ないので参考値です":""}</div></div>`;
