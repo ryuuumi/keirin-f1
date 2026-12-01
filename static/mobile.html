@@ -229,6 +229,25 @@ mark{background:var(--hot-soft);color:inherit;border-radius:2px}
 .kpi5 span{font-size:.7rem;color:var(--muted)}
 .waitc{color:var(--warn);font-weight:700}
 .tag.h{border-color:var(--hot);color:var(--hot)}
+.few{color:var(--muted)}
+.catnote{color:var(--warn)}
+tr.sub td{font-size:.72rem;color:var(--muted)}
+details.hint summary{cursor:pointer;color:var(--accent);font-weight:700}
+.rough{color:#c2410c;font-weight:700}
+@media (prefers-color-scheme: dark){.rough{color:#fdba74}}
+dl.gl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:.8rem}
+dl.gl dt{font-weight:700;white-space:nowrap}dl.gl dd{margin:0;color:var(--muted)}
+.lh{display:flex;flex-direction:column;gap:4px;padding:8px 0;border-top:1px solid var(--line)}
+.lh:first-of-type{border-top:0}
+.lh .hd2{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.lh .cond{font-size:.7rem;color:var(--muted)}.lh .cond b{color:var(--warn)}
+.st4{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.st4 div{background:var(--bg);border-radius:6px;padding:3px 4px;text-align:center}
+.st4 b{display:block;font-family:var(--f-num);font-size:1.15rem;color:var(--ink)}
+.st4 i{font-style:normal;font-size:.62rem;color:var(--muted);display:block}
+.mine2{font-size:.74rem;background:var(--hot-soft);border-radius:6px;padding:3px 8px}
+.douki{display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:.8rem;font-weight:700;color:var(--me);background:var(--accent-soft);border-radius:6px;padding:3px 8px}
+.douki b{margin-left:2px}.douki small{font-size:.65rem;color:var(--muted);margin-right:3px}
 .scrow{display:grid;grid-template-columns:2.6em minmax(0,1fr);gap:6px;align-items:start}
 .sclab{font-size:.72rem;color:var(--muted);font-weight:700;padding-top:5px}
 .matchc{font-size:.66rem;font-weight:700;color:var(--me)}
@@ -546,7 +565,7 @@ document.addEventListener("click",e=>{
   反省：my/hansei.json の col.h  ID＝レースID（同じレースは1つにまとめ、もう一度開くと直す画面）
     {rid,d,venue,no,cat,type,tags:[買ったラインの札],line:[車番],bet,inv,pay,hit:true|false|null(結果待ち),text,c}
   気づき：my/kizuki.json の col.k  {d,sc:[{k:"venue"|"bank"|"cat"|"type"|"tag",v}],text,c}  sc が空＝全体 */
-const ALL_TAGS=["番手自力","同県","地元","番手先輩","番手点数勝負","単騎"];
+const ALL_TAGS=["番手自力","同県","地元","番手後輩","番手点数勝負","単騎"];
 const HS={};      // レースごとの「買ったライン・結果・絞り込みの札」
 let HS_OPEN=null,HS_MSG="";
 const yen2=n=>n?Number(n).toLocaleString()+"円":"";
@@ -777,11 +796,11 @@ function showRace(D,V,R){
   const sIdx=st.s==="n"?null:+st.s;
   let h=`<div class="card">
     <div style="display:flex;align-items:baseline;gap:8px"><h2>${esc(V.venue)} ${R.no}R ${esc(R.cat)}</h2><span style="margin-left:auto"></span>${META.pc&&R.rid&&!R.manual?`<button class="btn" id="pc-rebuild">最新の並びで作り直す</button>`:""}${R.manual?`<button class="btn" id="pc-unmanual">手入力をやめる</button>`:""}${R.url?`<a class="muted" href="${R.url}" target="_blank" rel="noopener" style="color:var(--accent)">出走表</a>`:""}</div>
-    <div class="chips"><span class="chip">${V.bank}</span><span class="chip">${esc(R.cls)}</span><span class="chip">${esc(R.category)}</span>${R.type?`<span class="chip">${esc(R.type.includes("(")?R.type:R.type+" "+shape)}</span>`:""}${low?`<span class="chip hot">最低得点 ${R.riders.filter(r=>r.score===low).map(r=>r.car+"番").join("")}</span>`:""}</div>`;
+    <div class="chips"><span class="chip">${V.bank}</span><span class="chip">${esc(R.cls)}</span><span class="chip">${esc(R.category)}</span>${R.type?`<span class="chip">${esc(R.type.includes("(")?R.type:R.type+" "+shape)}</span>`:""}${low?`<span class="chip hot">最低得点 ${R.riders.filter(r=>r.score===low).map(r=>r.car+"番").join("")}</span>`:""}</div>${doukiHTML(R)}`;
   if(R.res)h+=`<button class="tog ${st.same?"on":""}" id="tog-same"><span class="sw"></span>同じ種別（${esc(R.category)}）だけで照合</button>`;
   if(R.lines.length){
     h+=`<div class="lines">${R.lines.map((l,i)=>{const ld=RD[l[0]]?.type;return `<div class="ln ${sIdx===i?"s":""}" style="flex-grow:${Math.max(1,l.length)}" data-i="${i}" role="button" tabindex="0">${ld&&l.length>0?`<span class="ltype">${esc(ld)}</span>`:""}<div class="cars">${l.map(c=>{const r=RD[c]||{};const sh=r.st?`H${r.st[1]} B${r.st[2]}`:(r.score??"");return `<div class="rd"><span class="mk">${esc(r.mark||"")}</span>${car(c)}${r.name?`<button class="nm" data-key="${esc(r.key||"")}" data-car="${c}">${esc((r.name||"").split(/\s/)[0])}</button>`:""}${r.pref?`<span class="pf ${r.pref===R.vpref?"loc":""}">${esc(r.pref)}</span>`:""}<span class="${r.score===low?"low":""}">${sh}</span>${r.key&&notesOf(r.key).length?`<span class="nb" title="短評あり">短評${notesOf(r.key).length}</span>`:""}</div>`}).join("")}</div>${lineTagsHTML(R,i)}<span class="stag">${sIdx===i?"S":""}</span></div>`}).join("")}</div>
-      <div class="hint">ラインをタップでSを切り替え・名前をタップで選手の過去レース<br>札：同県＝同じ府県が2人以上／地元＝開催場の県の選手がいる（緑字）／番手自力＝番手がH・Bを2回以上／番手先輩＝番手が先頭より年上／番手点数勝負＝番手がS級残留の点数勝負中（選手の画面で付ける）</div>`;
+      <div class="hint">ラインをタップでSを切り替え・名前をタップで選手の過去レース</div><details class="hint"><summary>札の意味</summary>同県＝同じ府県が2人以上／地元＝開催場の県の選手がいる（緑字）／番手自力＝番手がH・Bを2回以上／番手後輩＝先頭と番手が同じ地区で、番手が年下／番手点数勝負＝番手がS級残留の点数勝負中（選手の画面で付ける）</details>`;
   }
   if(!R.res){h+=`<div class="empty">${R.cls==="ガールズ"?"ガールズは分析の対象外です":"並び予想がまだ出ていません"}${META.pc&&R.cls!=="ガールズ"?"。下の「並びを手入力」で分析できます":""}</div></div>`;$("#race").innerHTML=h;$("#rr").innerHTML="";$("#stick").hidden=true;bindRace(D,V,R);return}
   const res=R.res[st.s+(st.same?"":"a")]||R.res[st.same?"n":"na"];
@@ -827,6 +846,7 @@ function bindRace(D,V,R){
   document.querySelectorAll("#race .nm").forEach(b=>b.onclick=e=>{e.stopPropagation();const r=R.riders.find(x=>x.car==b.dataset.car);openRider(r.key,{...r,ctx:raceCtx(D,V,R)})});
   if(RACE_CTX?.R!==R){OPEN_BOX=null;HS_OPEN=null;HS_MSG="";for(const k in HS)delete HS[k]} // 手入力の並びなどで、選んだラインの番号を持ち越さない
   RACE_CTX={D,V,R};
+  if(!$("#race-hist")&&R.lines?.length)$("#race").insertAdjacentHTML("beforeend",raceHistHTML());
   if(!$("#race-notes")&&R.riders?.length)$("#race").insertAdjacentHTML("beforeend",raceNotesHTML());
   if(!$("#race-hs")&&R.lines?.length)$("#race").insertAdjacentHTML("beforeend",raceHsHTML());
   showSync();
@@ -838,14 +858,22 @@ function bindRace(D,V,R){
   const um=$("#pc-unmanual");if(um)um.onclick=()=>{st.manual=null;st.s="n";st.scope=null;showToday()};
 }
 
-/* ラインの札：今までの3つ（同県・地元・番手自力）＋ 番手先輩（年齢）・番手点数勝負（自分で付ける）・単騎
+/* ラインの札：今までの3つ（同県・地元・番手自力）＋ 番手後輩（年齢）・番手点数勝負（自分で付ける）・単騎
    番手＝ラインの2番目の車（analysis.py の line_features と同じ決め方） */
 const pnOn=key=>!!(key&&myGet("riders","pn",key));
+// 競輪の地区（7地区。新潟・長野・山梨は関東、福井は近畿、中国と四国は合わせて「中四国」）
+const AREA_OF=(()=>{const m={},a={"北日本":"北海道 青森 岩手 宮城 秋田 山形 福島","関東":"茨城 栃木 群馬 埼玉 東京 新潟 長野 山梨","南関東":"千葉 神奈川 静岡",
+  "中部":"富山 石川 岐阜 愛知 三重","近畿":"福井 滋賀 京都 大阪 兵庫 奈良 和歌山","中四国":"鳥取 島根 岡山 広島 山口 徳島 香川 愛媛 高知","九州":"福岡 佐賀 長崎 熊本 大分 宮崎 鹿児島 沖縄"};
+  for(const [k,v] of Object.entries(a))for(const p of v.split(" "))m[p]=k;return m})();
+// まずそのまま引く（「京都」の「都」を削らないため）。無いときだけ末尾の都・府・県を外して引く
+const areaOf=pref=>{const p=String(pref||"").trim();return AREA_OF[p]||AREA_OF[p.replace(/[都府県]$/,"")]||""};
 function lineTagList(R,i){
   const l=R.lines?.[i]||[];if(l.length<2)return l.length?[["単騎",""]]:[];
   const RD=Object.fromEntries((R.riders||[]).map(r=>[r.car,r])),a=RD[l[0]]||{},b=RD[l[1]]||{},t=R.tags?.[i]||{},out=[];
   if(t.same)out.push(["同県",""]);if(t.local)out.push(["地元",""]);if(t.jiriki)out.push(["番手自力","w"]);
-  if(a.age&&b.age&&b.age>a.age)out.push(["番手先輩","w"]);
+  // 番手後輩：番手が先頭より年下で、しかも2人が同じ地区のときだけ（同い年は付けない）
+  const kh=typeof t.kohai==="boolean"?t.kohai:(a.age&&b.age&&b.age<a.age&&areaOf(a.pref)&&areaOf(a.pref)===areaOf(b.pref)); // ページを作るときに判定済みならそれを使う
+  if(kh)out.push(["番手後輩","w"]);
   if(pnOn(b.key))out.push(["番手点数勝負","h"]);
   return out}
 function lineTagsHTML(R,i,inline){const x=lineTagList(R,i).map(([n,c])=>`<span class="tag ${c}">${esc(n)}</span>`);
@@ -854,6 +882,12 @@ function lineTagsHTML(R,i,inline){const x=lineTagList(R,i).map(([n,c])=>`<span c
 function catGroup(c){c=String(c||"");if(/初.*特選/.test(c))return "初日特選";if(c.includes("準決"))return "準決勝";if(c.includes("決勝"))return "決勝";if(c.includes("予選"))return "予選";if(/一般|選抜|特選/.test(c))return "負け戦";return c||"その他"}
 const TYPE_G=["三分戦(単騎あり)","三分戦","二分戦コマ切れ","二分戦","超コマ切れ","その他"];
 function typeGroup(t){t=String(t||"");return TYPE_G.find(g=>t.startsWith(g))||t||"その他"}
+// ラインの先頭どうしが同期（同じ期）のとき、レース名の下に1行出す（単騎も1つのラインの先頭として数える）
+function doukiHTML(R){
+  const RD=Object.fromEntries((R.riders||[]).map(r=>[r.car,r])),by={};
+  for(const l of R.lines||[]){const r=RD[l[0]];if(r&&r.term)(by[r.term]=by[r.term]||[]).push({car:l[0],solo:l.length<2})}
+  const g=Object.entries(by).filter(([,a])=>a.length>=2);if(!g.length)return "";
+  return `<div class="douki">先頭が同期：${g.map(([t,a])=>`${a.map(x=>car(x.car,"xs")+(x.solo?"<small>単騎</small>":"")).join("")}<b>${esc(t)}期</b>`).join("　")}</div>`}
 function tagsHTML(t,inline){if(!t)return inline?"":`<div class="tags"></div>`;const x=[];if(t.same)x.push(`<span class="tag">同県</span>`);if(t.local)x.push(`<span class="tag">地元</span>`);if(t.jiriki)x.push(`<span class="tag w">番手自力</span>`);
   return inline?(x.length?" "+x.join(" "):""):`<div class="tags">${x.join("")}</div>`}
 
@@ -952,7 +986,7 @@ function filterRows(f){const I=TREND.ix;return TREND.rows.filter(r=>{
   if(f.bank&&f.bank!=="すべて"&&r[I.bank]!==f.bank)return false;
   if(f.venue&&f.venue!=="すべて"&&r[I.venue]!==f.venue)return false;
   if(f.type&&f.type!=="すべて"&&r[I.type]!==f.type)return false;
-  if(f.cat&&f.cat!=="すべて"&&r[I.cat]!==f.cat)return false;
+  if(f.cat&&f.cat!=="すべて"&&(f.cat==="負け戦"?catGroup(r[I.cat])!=="負け戦":r[I.cat]!==f.cat))return false;
   if(f.lead&&f.lead!=="すべて"&&r[I.s_lead]!==f.lead)return false;
   return true})}
 function groupBy(rows,fn){const g=new Map();for(const r of rows){const k=fn(r);if(k==null)continue;if(!g.has(k))g.set(k,[]);g.get(k).push(r)}return g}
@@ -966,11 +1000,11 @@ function computeStats(rows){const I=TREND.ix;const n=rows.length;
   const low=[...groupBy(rows.filter(r=>r[I.low]),r=>r[I.low][0])].map(([k,v])=>{const hit=v.filter(r=>r[I.low][1]<=3);return {k,n:v.length,win:pct(v.filter(r=>r[I.low][1]===1).length,v.length),top3:pct(hit.length,v.length),tri:avg(hit.map(r=>r[I.tri]))}}).filter(x=>x.n>=5).sort((a,b)=>b.n-a.n);
   const kim=[...groupBy(rows.filter(r=>r[I.kim]),r=>r[I.type])].map(([k,v])=>({k,n:v.length,...Object.fromEntries(["逃","捲","差","マ"].map(x=>[x,pct(v.filter(r=>r[I.kim]===x).length,v.length)]))})).sort((a,b)=>TREND.types.indexOf(a.k)-TREND.types.indexOf(b.k));
   const lead=[...groupBy(rows.filter(r=>r[I.s_lead]),r=>r[I.s_lead])].map(([k,v])=>({k,n:v.length,win:pct(v.filter(r=>r[I.s_win]).length,v.length),top3:pct(v.filter(r=>r[I.s_top3]).length,v.length),tsu:pct(v.filter(r=>r[I.tsu]).length,v.length),man:pct(v.filter(r=>r[I.man]).length,v.length)})).sort((a,b)=>TREND.leaders.indexOf(a.k)-TREND.leaders.indexOf(b.k));
-  const bycat=[...groupBy(rows,r=>r[I.cat]+"|"+r[I.type])].map(([k,v])=>({cat:k.split("|")[0],type:k.split("|")[1],n:v.length,tsu:pct(v.filter(r=>r[I.tsu]).length,v.length),man:pct(v.filter(r=>r[I.man]).length,v.length),tri:med(v.map(r=>r[I.tri]))})).filter(x=>x.n>=5).sort((a,b)=>TREND.categories.indexOf(a.cat)-TREND.categories.indexOf(b.cat)||b.n-a.n);
+  const bycat=[...groupBy(rows,r=>catKey(r[I.cat])+"|"+typeGroup(r[I.type]))].map(([k,v])=>({cat:k.split("|")[0],type:k.split("|")[1],n:v.length,tsu:pct(v.filter(r=>r[I.tsu]).length,v.length),man:pct(v.filter(r=>r[I.man]).length,v.length),tri:med(v.map(r=>r[I.tri]))})).filter(x=>x.n>=5).sort((a,b)=>catRank(a.cat)-catRank(b.cat)||TYPE_G.indexOf(a.type)-TYPE_G.indexOf(b.type)||b.n-a.n);
   const ids=new Set(rows.map(r=>r.__i));const L=TREND.lix;const lr=TREND.lrows.filter(l=>ids.has(l[L.race]));
-  const feat=src=>[["同県あり","same",1],["同県なし","same",0],["地元あり","local",1],["地元なし","local",0],["番手が自力","jiriki",1],["番手が自力でない","jiriki",0]].map(([k,f,v])=>{const g=src.filter(l=>l[L[f]]===v);const m=g.length;
+  const feat=src=>[["同県あり","same",1],["同県なし","same",0],["地元あり","local",1],["地元なし","local",0],["番手が自力","jiriki",1],["番手が自力でない","jiriki",0],["番手後輩（同地区・年下）","kohai",1],["同地区・後輩でない","kohai",0]].map(([k,f,v])=>{const g=src.filter(l=>l[L[f]]===v);const m=g.length;
     return {k,n:m,win:pct(g.filter(l=>l[L.win]).length,m),top3:pct(g.filter(l=>l[L.top3]).length,m),l12:pct(g.filter(l=>l[L.l12]).length,m),bwin:pct(g.filter(l=>l[L.bwin]).length,m)}}).filter(r=>r.n>=5);
-  return {sum,s_table,hon:mk("hon"),tai:mk("tai"),hon_by_s,low,kim,lead,bycat,feat:{all:feat(lr),s:feat(lr.filter(l=>l[L.s]))}};}
+  return {sum,s_table,hon:mk("hon"),tai:mk("tai"),hon_by_s,low,kim,lead,bycat,feat:{all:feat(lr),s:feat(lr.filter(l=>l[L.s]))},lr};}
 const tbl=(head,rows)=>`<div class="tw"><table><thead><tr>${head.map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody>${rows.join("")||`<tr><td class="muted" colspan="${head.length}">5件以上ある組み合わせがありません</td></tr>`}</tbody></table></div>`;
 const trow=(label,cells)=>`<tr>${label.map(x=>`<td>${x}</td>`).join("")}${cells.map(c=>`<td class="n">${c}</td>`).join("")}</tr>`;
 function statsHTML(S){
@@ -978,12 +1012,12 @@ function statsHTML(S){
   h+=`<div class="card"><h2>Sラインの先頭タイプ</h2>${tbl(["先頭タイプ","件数","Sライン1着","3着内","S→主導権","万車券"],S.lead.map(r=>trow([esc(r.k)],[r.n,pc(r.win),pc(r.top3),pc(r.tsu),pc(r.man)])))}<div class="muted">netkeirinの直近4か月のH・B回数から判定。値を取り込み済みのレースだけが対象です</div></div>`;
   h+=`<div class="card"><h2>予想印 ◎・○ のライン</h2>${tbl(["","件数","1着","2着内","3着内","全員4着以下","その時の3連単平均"],[["◎ライン",S.hon],["○ライン",S.tai]].filter(x=>x[1]).map(([k,v])=>trow([k],[v.n,pc(v.win),pc(v.top2),pc(v.top3),pc(v.dead),yen(v.deadTri)])))}
     ${tbl(["◎ラインとS","件数","◎ライン1着","3着内","万車券","3連単中央値"],S.hon_by_s.map(r=>trow([r.k],[r.n,pc(r.win),pc(r.top3),pc(r.man),yen(r.tri)])))}</div>`;
-  h+=`<div class="card"><h2>ラインの特徴別の成績（2車以上のライン）</h2>${tbl(["特徴","ライン数","1着","3着内","ライン1-2","番手1着"],S.feat.all.map(r=>trow([r.k],[r.n,pc(r.win),pc(r.top3),pc(r.l12),pc(r.bwin)])))}
-    <h3>Sを取ったラインだけ</h3>${tbl(["特徴","ライン数","1着","3着内","ライン1-2","番手1着"],S.feat.s.map(r=>trow([r.k],[r.n,pc(r.win),pc(r.top3),pc(r.l12),pc(r.bwin)])))}
-    <div class="muted">ライン1-2＝そのラインで1・2着。番手1着＝番手の選手が1着。同県・地元・番手自力は netkeirin の府県・H・B回数を取り込み済みのレースが対象</div></div>`;
+  h+=`<div class="card"><h2>ラインの特徴別の成績（2車以上のライン）</h2>${tbl(["特徴","ライン数","1着","3着内","ワンツー","番手1着"],S.feat.all.map(r=>trow([r.k],[r.n,pc(r.win),pc(r.top3),pc(r.l12),pc(r.bwin)])))}
+    <h3>Sを取ったラインだけ</h3>${tbl(["特徴","ライン数","1着","3着内","ワンツー","番手1着"],S.feat.s.map(r=>trow([r.k],[r.n,pc(r.win),pc(r.top3),pc(r.l12),pc(r.bwin)])))}
+    ${featByCatHTML(S.lr)}<div class="muted">ワンツー＝そのラインで1・2着。番手1着＝番手の選手が1着。同県・地元・番手自力・番手後輩は、府県・H・B回数・年齢を取り込み済みのレースが対象（番手後輩は年齢が入っているレースが少ないので件数は少なめ）。番手後輩＝先頭と番手が同じ地区で番手が年下（同い年は「後輩でない」）</div></div>`;
   h+=`<div class="card"><h2>競走得点が一番低い選手の着順</h2>${tbl(["位置","件数","1着","3着内","3着内時の3連単平均"],S.low.map(r=>trow([esc(r.k)],[r.n,pc(r.win),pc(r.top3),yen(r.tri)])))}</div>`;
   h+=`<div class="card"><h2>決まり手（1着）</h2>${tbl(["区分","件数","逃","捲","差","マ"],S.kim.map(r=>trow([esc(r.k)],[r.n,pc(r["逃"]),pc(r["捲"]),pc(r["差"]),pc(r["マ"])])))}</div>`;
-  h+=`<div class="card"><h2>種別 × ライン区分</h2>${tbl(["種別","区分","件数","S→主導権","万車券","3連単中央値"],S.bycat.map(r=>trow([esc(r.cat),esc(r.type)],[r.n,pc(r.tsu),pc(r.man),yen(r.tri)])))}</div>`;
+  h+=`<div class="card"><h2>並び × 種別</h2>${tbl(["種別","並び","件数","S→主導権","万車券","3連単中央値"],S.bycat.map(r=>trow([esc(r.cat),esc(r.type)],[r.n,pc(r.tsu),pc(r.man),yen(r.tri)])))}</div>`;
   return h;}
 function sel(id,label,opts,val){return `<label>${label}<select id="${id}">${["すべて",...opts].map(o=>`<option${o===val?" selected":""}>${esc(o)}</option>`).join("")}</select></label>`}
 async function showTrend(){
@@ -992,13 +1026,95 @@ async function showTrend(){
   if(f.type!=="すべて"&&!TREND.types.includes(f.type))f.type="すべて";
   const vs=TREND.venues.filter(v=>f.bank==="すべて"||bankOf(v)===f.bank);if(!vs.includes(f.venue))f.venue="すべて";
   $("#tr-f").innerHTML=sel("f-bank","周長",TREND.banks,f.bank)+sel("f-venue","競輪場",vs,f.venue)
-    +sel("f-type","ライン構造",TREND.types,f.type)+sel("f-cat","レース種別",TREND.categories,f.cat)+sel("f-lead","Sラインの先頭",TREND.leaders,f.lead);
+    +sel("f-type","ライン構造",TREND.types,f.type)+sel("f-cat","レース種別",catOptions(),f.cat)+sel("f-lead","Sラインの先頭",TREND.leaders,f.lead);
   $("#tr-f").onchange=e=>{const g={bank:$("#f-bank").value,venue:$("#f-venue").value,type:$("#f-type").value,cat:$("#f-cat").value,lead:$("#f-lead").value};if(e.target.id==="f-bank")g.venue="すべて";store.set("trendf",g);showTrend()};
-  const rows=filterRows(f);const S=computeStats(rows);
-  $("#tr-sum").textContent=`S級 ${S.sum.n.toLocaleString()}レース（7車立て）　万車券率 ${pc(S.sum.man)}　3連単中央値 ${yen(S.sum.tri)}`;
-  $("#tr-body").innerHTML=S.sum.n?statsHTML(S):`<div class="card empty">条件に合うレースがありません</div>`;}
+  TF=f;const rows=filterRows(f);const S=computeStats(rows);
+  $("#tr-sum").innerHTML=(f.cat&&f.cat!=="すべて"?`<b class="catnote">種別「${esc(f.cat==="負け戦"?"負け戦（一般・選抜・特選）":f.cat)}」で絞っています。下の表もこの種別だけです（「種別ごとの結果」だけは全種別）</b><br>`:"")+esc(`S級 ${S.sum.n.toLocaleString()}レース（7車立て）　万車券率 ${pc(S.sum.man)}　3連単中央値 ${yen(S.sum.tri)}`);
+  $("#tr-body").innerHTML=(S.sum.n?catTableHTML(filterRows({...f,cat:"すべて"}))+statsHTML(S):`<div class="card empty">条件に合うレースがありません</div>`)+GLOSSARY;}
 
 /* ---------- 競輪場 ---------- */
+/* ---------- 当日予想：今日のラインごとに「同じ条件の過去ライン」の成績 ----------
+  条件：同じ周長・同じ種別（まとめた種別）・同じ並び（まとめた並び）・同じ車数（4車以上はまとめる）・札（同県・地元・番手自力・番手後輩）
+  30本に届かなければ 種別→並び の順に外す。今日の札の値が分からない項目は条件にしない。番手点数勝負は自分で付ける札なので条件にしない */
+let RH_MODE="all";
+const RH_KEYS=[["same","同県"],["local","地元"],["jiriki","番手自力"],["kohai","番手後輩"]];
+function lhStats(g){const L=TREND.lix,n=g.length;return {n,win:pct(g.filter(l=>l[L.win]).length,n),bwin:pct(g.filter(l=>l[L.bwin]).length,n),one2:pct(g.filter(l=>l[L.l12]).length,n),top3:pct(g.filter(l=>l[L.top3]).length,n)}}
+function st4(s,b){const c=(v,bv)=>pcC(v,bv,s.n);const cell=(l,v,bv)=>`<div><i>${l}</i><b>${c(v,bv)}</b><i>平均${pc(bv)}</i></div>`;
+  return `<div class="st4">${cell("1着",s.win,b.win)}${cell("番手1着",s.bwin,b.bwin)}${cell("ワンツー",s.one2,b.one2)}${cell("3着内",s.top3,b.top3)}</div>`}
+function raceHistHTML(){
+  if(!RACE_CTX)return "";const {V,R}=RACE_CTX;
+  let h=`<div class="card" id="race-hist"><div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><h2>ラインの札ごとの過去成績</h2></div>`;
+  if(!TREND){loadTrend().then(()=>{const b=$("#race-hist");if(b&&RACE_CTX&&RACE_CTX.R===R)b.outerHTML=raceHistHTML()}).catch(()=>{});return h+`<div class="muted">読み込み中…</div></div>`}
+  if((R.riders||[]).length!==7||!R.lines?.length)return h+`<div class="muted">7車立てのレースだけが対象です</div></div>`;
+  const I=TREND.ix,L=TREND.lix,cg=catGroup(R.category||R.cat),tg=typeGroup(R.type),bank=V.bank;
+  const base=filterRows({bank});const raceOK=lvl=>{const s=new Set();base.forEach(r=>{if((lvl<2||catGroup(r[I.cat])===cg)&&(lvl<1||typeGroup(r[I.type])===tg))s.add(r.__i)});return s};
+  const sets=[raceOK(2),raceOK(1),raceOK(0)],names=["",`<b>種別を外した</b>`,`<b>種別と並びを外した</b>`];
+  const sizeB=n=>Math.min(n,4);
+  h+=`<div class="seg"><button data-rhm="all" class="${RH_MODE==="all"?"on":""}">札を全部そろえる</button><button data-rhm="each" class="${RH_MODE==="each"?"on":""}">札1つずつ</button></div>`;
+  const mineHs=hsAll().filter(v=>(v.tags||[]).includes("番手点数勝負"));
+  R.lines.forEach((l,i)=>{
+    const tags=lineTagList(R,i),t=R.tags?.[i]||{};
+    h+=`<div class="lh"><div class="hd2">${l.map(c=>car(c,"xs")).join("")} ${tags.map(([n,c])=>`<span class="tag ${c}">${esc(n)}</span>`).join(" ")}</div>`;
+    if(l.length<2){h+=`<div class="cond">単騎は過去の集計がありません</div></div>`;return}
+    const known=RH_KEYS.filter(([k])=>typeof t[k]==="boolean");
+    const pick=(set,keys)=>TREND.lrows.filter(x=>set.has(x[L.race])&&sizeB(x[L.size])===sizeB(l.length)&&keys.every(([k,v])=>x[L[k]]===v));
+    if(RH_MODE==="all"&&!known.length){const g=pick(sets[0],[]),s=lhStats(g);
+      h+=`<div class="cond">札の情報がないので、同じ条件（${esc(bank)}・${esc(cg)}・${esc(tg)}・${l.length>=4?"4車以上":l.length+"車"}）のライン全体：${g.length}本・1着${pc(s.win)}・番手1着${pc(s.bwin)}・ワンツー${pc(s.one2)}</div>`;
+    }else if(RH_MODE==="all"){
+      const keys=known.map(([k])=>[k,t[k]?1:0]);let lv=0,g=pick(sets[0],keys);
+      while(g.length<30&&lv<2){lv++;g=pick(sets[lv],keys)}
+      const b=lhStats(pick(sets[lv],[]));
+      h+=`<div class="cond">${esc(bank)}・${lv>=1?"":esc(cg)+"・"}${lv>=2?"":esc(tg)+"・"}${l.length>=4?"4車以上":l.length+"車"}ライン・${keys.length?"札がすべて同じ":"札の情報なし"} ${names[lv]}　<b class="${g.length<30?"few":""}">${g.length}本</b></div>${st4(lhStats(g),b)}`;
+    }else{
+      const b=lhStats(pick(sets[0],[]));const on=known.filter(([k])=>t[k]);
+      h+=on.length?on.map(([k,n])=>{const g=pick(sets[0],[[k,1]]);return `<div class="cond">「${n}」の札があるライン（${esc(bank)}・${esc(cg)}・${esc(tg)}）　<b class="${g.length<30?"few":""}">${g.length}本</b></div>${st4(lhStats(g),b)}`}).join(""):`<div class="cond">集計できる札がありません（${esc(bank)}・${esc(cg)}・${esc(tg)}・${l.length>=4?"4車以上":l.length+"車"}の全体：${b.n}本）</div>${st4(b,b)}`;
+    }
+    if(tags.some(([n])=>n==="番手点数勝負"))h+=`<div class="mine2">番手点数勝負は自分で付ける札なので、過去の集計には入れていません。${mineHs.length?`あなたの反省：${mineHs.length}件・的中率 ${hitRate(mineHs)}・回収率 ${roiOf(mineHs)}`:"この札の反省はまだありません"}</div>`;
+    h+=`</div>`});
+  return h+`<div class="muted">小さい数字は、同じ条件（札は問わない）のライン全体の平均。平均より8ポイント以上高いと緑・低いと赤。30本未満は灰色（参考値）。</div></div>`}
+document.addEventListener("click",e=>{const b=e.target.closest("#race-hist [data-rhm]");if(!b)return;RH_MODE=b.dataset.rhm;const c=$("#race-hist");if(c)c.outerHTML=raceHistHTML()});
+
+/* ---------- 傾向：種別のまとめ（負け戦）・種別ごとの表・用語 ---------- */
+let TF=null;  // 傾向タブの今の絞り込み
+const CAT_ORDER=["予選","初日特選","準決勝","決勝","負け戦"];
+const RAW_LOSE=["一般","選抜","特選"];
+// 種別の選択肢：今の種別に「負け戦（一般・選抜・特選をまとめる）」を足す
+function catOptions(){const c=[...TREND.categories],i=c.indexOf("一般");if(!c.includes("負け戦"))c.splice(i<0?c.length:i,0,"負け戦");return c}
+// 一般・選抜・特選のどれかで絞っているときは元の種別のまま、それ以外は負け戦にまとめる
+const catKey=c=>TF&&RAW_LOSE.includes(TF.cat)?c:catGroup(c);
+const catRank=c=>{const i=CAT_ORDER.indexOf(c);return i<0?(RAW_LOSE.includes(c)?CAT_ORDER.length+RAW_LOSE.indexOf(c):99):i};
+const pcC=(v,base,n,rough)=>{if(v==null||isNaN(v))return "—";const d=v-base;const c=n<30?"few":rough?(d>=8?"rough":""):(d>=8?"up":d<=-8?"down":"");return `<span class="${c}">${Math.round(v)}%</span>`};
+function catAgg(rows){const I=TREND.ix,s=rows.filter(r=>r[I.s]),k=rows.filter(r=>r[I.kim]);
+  return {n:rows.length,ns:s.length,s1:pct(s.filter(r=>r[I.s_win]).length,s.length),s3:pct(s.filter(r=>r[I.s_top3]).length,s.length),tsu:pct(s.filter(r=>r[I.tsu]).length,s.length),
+    man:pct(rows.filter(r=>r[I.man]).length,rows.length),tri:med(rows.map(r=>r[I.tri])),kim:["逃","捲","差"].map(x=>pct(k.filter(r=>r[I.kim]===x).length,k.length))}}
+function catTableHTML(rows){
+  if(!rows.length)return "";const I=TREND.ix,all=catAgg(rows);
+  const g=[...groupBy(rows,r=>catGroup(r[I.cat]))].sort((a,b)=>catRank(a[0])-catRank(b[0]));
+  const rw=(k,a,cls="")=>`<tr class="${cls}"><td>${esc(k)}</td><td class="n ${a.n<30?"few":""}">${a.n.toLocaleString()}</td><td class="n">${pcC(a.s1,all.s1,a.ns)}</td><td class="n">${pcC(a.s3,all.s3,a.ns)}</td><td class="n">${pcC(a.tsu,all.tsu,a.ns)}</td><td class="n">${pcC(a.man,all.man,a.n,true)}</td><td class="n">${yen(a.tri)}</td></tr>`;
+  const kw=(k,a,cls="")=>`<tr class="${cls}"><td>${esc(k)}</td>${a.kim.map(v=>`<td class="n">${pc(v)}</td>`).join("")}</tr>`;
+  return `<div class="card"><h2>種別ごとの結果</h2><div class="muted">周長・競輪場・ライン構造・Sラインの先頭の絞り込みが効きます（種別の絞り込みは使いません）</div>
+    <div class="tw"><table><thead><tr><th>種別</th><th>件数</th><th>Sライン1着</th><th>Sライン3着内</th><th>主導権</th><th>万車券</th><th>3連単中央値</th></tr></thead><tbody>${g.map(([k,v])=>rw(k,catAgg(v))+(k==="負け戦"?RAW_LOSE.map(x=>{const s=v.filter(r=>r[I.cat]===x);return s.length?rw("　└ "+x,catAgg(s),"sub"):""}).join(""):"")).join("")}${rw("全体",all,"bk")}</tbody></table></div>
+    <div class="tw"><table><thead><tr><th>種別（決まり手）</th><th>逃げ</th><th>捲り</th><th>差し</th></tr></thead><tbody>${g.map(([k,v])=>kw(k,catAgg(v))).join("")}${kw("全体",all,"bk")}</tbody></table></div>
+    <div class="muted">Sライン＝Sを取ったライン。決まり手は逃げ・捲り・差しの3つ（残りはその他）。全体より8ポイント以上高いと緑・低いと赤。万車券率は<span class="rough">オレンジ</span>＝全体より荒れやすい（良し悪しではありません）。件数30未満は灰色（参考値）。</div></div>`}
+// ライン構成 × 種別の1着率（本数つき）
+function featByCatHTML(lr){
+  if(!lr||!lr.length)return "";const L=TREND.lix,I=TREND.ix;
+  const F=[["同県あり","same",1],["地元あり","local",1],["番手が自力","jiriki",1],["番手が自力でない","jiriki",0],["番手後輩（同地区・年下）","kohai",1],["同地区・後輩でない","kohai",0]];
+  const cell=g=>{const n=g.length;return n?`<td class="n ${n<30?"few":""}">${pc(pct(g.filter(l=>l[L.win]).length,n))}<br><small>${n}本</small></td>`:`<td class="n few">—</td>`};
+  // 種別で絞っているときは、その種別の列だけ出す（ほかの列が「—」だらけにならないように）
+  const one=TF&&TF.cat&&TF.cat!=="すべて",cols=one?[TF.cat]:CAT_ORDER;
+  const cg=l=>{const c=TREND.rows[l[L.race]][I.cat];return one&&RAW_LOSE.includes(TF.cat)?c:catGroup(c)};
+  return `<h3>種別ごとの1着率</h3><div class="tw"><table><thead><tr><th>構成</th>${cols.map(c=>`<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>
+    ${F.map(([k,f,v])=>{const g=lr.filter(l=>l[L[f]]===v);return `<tr><td>${k}</td>${cols.map(c=>cell(g.filter(l=>cg(l)===c))).join("")}</tr>`}).join("")}</tbody></table></div>`}
+const GLOSSARY=`<div class="card"><h2>言葉の説明</h2><dl class="gl">
+  <dt>Sライン</dt><dd>S（スタートで先頭を取った選手）がいるライン</dd>
+  <dt>主導権</dt><dd>最終バックを先頭で通過した選手（B）のラインが、Sのラインだった割合</dd>
+  <dt>ワンツー</dt><dd>同じラインの選手で1着・2着</dd>
+  <dt>番手1着</dt><dd>ラインの2番目の選手が1着</dd>
+  <dt>札</dt><dd>ラインの特徴の印（同県・地元・番手自力・番手後輩・番手点数勝負・単騎）</dd>
+  <dt>番手後輩</dt><dd>先頭と番手が同じ地区で、番手が年下（同い年は付けない）</dd>
+  <dt>負け戦</dt><dd>予選・準決勝で敗退した選手が走る一般・選抜・特選。初日特選は別</dd>
+  <dt>決まり手</dt><dd>1着選手の決まり手。逃げ・捲り・差し・マーク</dd></dl></div>`;
 function venueMetrics(rows){const I=TREND.ix;const n=rows.length;const s=rows.filter(r=>r[I.s]);
   return {n,s_top3:pct(s.filter(r=>r[I.s_top3]).length,s.length),s_win:pct(s.filter(r=>r[I.s_win]).length,s.length),tsu:pct(s.filter(r=>r[I.tsu]).length,s.length),
     nige:pct(rows.filter(r=>r[I.kim]==="逃").length,n),makuri:pct(rows.filter(r=>r[I.kim]==="捲").length,n),sashi:pct(rows.filter(r=>r[I.kim]==="差").length,n),
@@ -1010,7 +1126,7 @@ async function showVenue(){
   $("#vn-pick").onclick=e=>{const b=e.target.closest("button[data-v]");if(!b)return;store.set("venue",b.dataset.v);showVenue();setTimeout(()=>$("#vn-body").scrollIntoView({behavior:"smooth"}),50)};
   if(!cur){$("#vn-body").innerHTML="";return}
   const bank=bankOf(cur);const base={cls};
-  const vr=filterRows({...base,venue:cur}),br=filterRows({...base,bank});
+  TF=null;const vr=filterRows({...base,venue:cur}),br=filterRows({...base,bank});
   const V=venueMetrics(vr),B=venueMetrics(br);
   const memo=venueMemo(cur);const ro=!MY.tok;
   const cmp=(label,k,fmt=pc)=>{const d=(V[k]!=null&&B[k]!=null&&fmt===pc)?V[k]-B[k]:0;return `<tr><td>${label}</td><td class="n"><span class="${Math.abs(d)>=8?(d>0?"up":"down"):""}">${fmt(V[k])}</span></td><td class="n">${fmt(B[k])}</td></tr>`};
