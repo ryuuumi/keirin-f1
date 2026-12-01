@@ -62,7 +62,7 @@ def _compact_scope(sc: dict, refs: dict) -> dict:
 def rider_view(x: "kd.Rider") -> dict:
     n = x.nk or {}
     return dict(car=x.car, name=x.name, mark=x.mark, score=x.score, pref=x.pref or n.get("pref", ""),
-                term=x.term or n.get("term"), klass=x.klass,
+                term=x.term or n.get("term"), age=x.age, klass=x.klass,
                 style=x.style, key=an.rider_key(dict(nk=n, name=x.name)),
                 st=[n.get(k) for k in ("s", "h", "b", "nige", "makuri", "sashi", "mark")] if n else None,
                 type=an.leader_type(n) if n else None)
