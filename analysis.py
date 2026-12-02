@@ -62,9 +62,22 @@ def line_type(lines: list[list[int]]) -> str:
         return f"二分戦コマ切れ({shape})"
     if multi == 1:
         return "その他"
-    if multi >= 4 or (multi == 3 and single >= 2):
-        return "超コマ切れ"
+    # ここから下は8車以上でしか起きない（9車立てのグレード用）
+    if multi == 4 and single <= 1:
+        return "四分戦"
+    if multi == 3 and single >= 2:
+        return f"三分戦コマ切れ({shape})"
     return "超コマ切れ"
+
+
+def race_kind(grade: str | None) -> str:
+    """F1 の分析とグレード（G1・G2・G3・GP）の分析を分ける。F1 → "F1"、グレード → "G"、それ以外 → ""（使わない）"""
+    g = (grade or "").upper()
+    if g == "F1":
+        return "F1"
+    if g.startswith("G"):
+        return "G"
+    return ""
 
 
 # 競輪場の所在県（「地元」の判定に使う）
@@ -129,7 +142,7 @@ def line_features(cars: list[int], riders: dict, venue: str) -> dict:
     )
 
 
-TYPE_GROUPS = ["三分戦", "三分戦(単騎あり)", "二分戦(", "二分戦コマ切れ(", "その他", "超コマ切れ"]
+TYPE_GROUPS = ["三分戦", "三分戦(単騎あり)", "二分戦(", "二分戦コマ切れ(", "四分戦", "三分戦コマ切れ(", "その他", "超コマ切れ"]
 
 
 def type_order(t: str) -> int:
