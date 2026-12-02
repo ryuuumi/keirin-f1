@@ -74,6 +74,12 @@ def main():
         ds = an.derive_all(raw)
         site_builder.build_site(ds, [today, today + timedelta(days=1)], races_raw={r["race_id"]: r for r in raw})
         print("ページを書き出しました")
+        # グレード開催（4日制以上のG1・G2・G3）。F1 の分析とは別に grade/ に保存する。失敗してもページの公開は止めない
+        try:
+            import grade
+            grade.build(site_builder.ROOT / "site", today)
+        except Exception as e:
+            print(f"グレード開催の取り込みでエラー（ページの公開は続けます）：{e}")
 
 
 if __name__ == "__main__":
