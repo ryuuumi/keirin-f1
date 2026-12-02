@@ -144,6 +144,7 @@ progress = Progress()
 
 def collect(start: date, end: date, con=None, grades=("F1",), log=print, deadline=None, newest_first=False):
     """start〜end の結果を取得して保存。取得済みのレースは飛ばす。
+    grades に "G" を入れると、グレード開催（開催一覧で F1・F2 以外の行。読んだレースの格が G1・G2・G3・GP のもの）も取る。
     deadline（time.time() の値）を過ぎたらそこで止める。"""
     import time as _t
     con = con or connect()
@@ -159,7 +160,7 @@ def collect(start: date, end: date, con=None, grades=("F1",), log=print, deadlin
                 break
             progress.message = f"{d:%Y/%m/%d} の開催を確認中（{i + 1}/{len(days)}日）"
             for md in kd.list_day(d, "raceresult"):
-                if md.grade not in grades:
+                if md.grade not in grades and not ("G" in grades and md.grade == "other"):
                     continue
                 todo = [rid for rid in md.race_ids if rid not in have]
                 if not todo:
@@ -171,15 +172,22 @@ def collect(start: date, end: date, con=None, grades=("F1",), log=print, deadlin
                 for rid in todo:
                     if cls and not kd.is_target(cls.get(rid, "")):
                         continue
-                    targets.append((rid, md.venue_slug, md.venue))
+                    targets.append((rid, md.venue_slug, md.venue, md.grade))
         progress.total, progress.done = len(targets), 0
-        for rid, slug, venue in targets:
+        skip_meet: set[str] = set()  # グレードでなかった開催（記念以外の特別な開催など）は、残りのレースを読まない
+        for rid, slug, venue, mg in targets:
             if deadline and _t.time() > deadline:
                 log("時間切れのため途中で止めます")
                 break
+            if rid[:14] in skip_meet:
+                progress.done += 1
+                continue
             progress.message = f"{venue} {rid[14:16]}R（{rid[2:6]}/{rid[6:8]}/{rid[8:10]}開催 {int(rid[10:12])}日目）"
             try:
                 r = kd.fetch_race(rid, slug)
+                if r and mg == "other" and not str(r.grade).upper().startswith("G"):
+                    skip_meet.add(rid[:14])
+                    r = None
                 if r and r.has_result:
                     nk.enrich(r)
                     save_race(con, r)
