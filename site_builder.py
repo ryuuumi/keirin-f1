@@ -83,8 +83,8 @@ def race_item(ds, refs, *, venue, no, cat, category, cls, url, lines, riders: li
                 type=an.line_type(lines) if lines else None,
                 riders=[{k: v for k, v in x.items() if k != "nk"} for x in riders],
                 tags=[an.line_features(l, rmap, venue) for l in lines])
-    if exclude_id:  # 終わったレース自身は照合に使わない
-        ds = [d for d in ds if d["id"] != exclude_id]
+    # 照合は F1 の過去レースだけ（グレードの9車立ては競輪場タブの「グレード（9車）」で使う）。終わったレース自身は使わない
+    ds = [d for d in ds if an.race_kind(d.get("grade")) == "F1" and d["id"] != exclude_id]
     if lines and cls != "ガールズ":
         marks = {x["car"]: x["mark"] for x in riders if x.get("mark")}
         res = {}
@@ -144,7 +144,7 @@ def build_day(ds: list[dict], d: date, log=print) -> dict:
 def trend_rows(ds: list[dict]) -> dict:
     """傾向・競輪場タブ用：1レース1行の要約（列名は cols）"""
     cols = ["date", "venue", "bank", "cls", "cat", "type", "shape", "n", "s", "s_win", "s_top3", "tsu",
-            "man", "tri", "kim", "hon", "tai", "low", "s_lead"]
+            "man", "tri", "kim", "hon", "tai", "low", "s_lead", "g"]  # g … "F1" / "G"（グレード）
     rows = []
     for d in ds:
         sl = d["L"][d["s_line"]] if d["s_line"] is not None else None
@@ -159,16 +159,17 @@ def trend_rows(ds: list[dict]) -> dict:
                      [low["pos"] if low["pos"] == "単騎" else
                       (f"{low['line_mark']}ライン" if low["line_mark"] != "無" else "印なしライン") + "の" + low["pos"],
                       low["rank"]] if low and low["rank"] is not None else None,
-                     d["s_leader"]])
+                     d["s_leader"], an.race_kind(d.get("grade"))])
     # ラインの特徴別の成績用：2車以上のライン1本1行
     lcols = ["race", "size", "s", "win", "top3", "l12", "bwin", "same", "local", "jiriki", "kohai"]
     b = lambda v: None if v is None else int(v)
     lrows = [[i, l["size"], int(l["is_s"]), int(l["win"]), int(l["top3"]), int(l["line12"]), int(l["bante_win"]),
               b(l["same"]), b(l["local"]), b(l["jiriki"]), b(l.get("kohai"))]
              for i, d in enumerate(ds) for l in d["L"] if l["size"] >= 2]
-    return dict(cols=cols, rows=rows, lcols=lcols, lrows=lrows, banks=an.BANKS, types=an.line_types_in([d for d in ds if d["n_cars"] == 7]), leaders=an.LEADER_TYPES,
+    return dict(cols=cols, rows=rows, lcols=lcols, lrows=lrows, banks=an.BANKS, types=an.line_types_in([d for d in ds if d["n_cars"] == 7 and an.race_kind(d.get("grade")) == "F1"]),
+                types9=an.line_types_in([d for d in ds if d["n_cars"] == 9 and an.race_kind(d.get("grade")) == "G"]), leaders=an.LEADER_TYPES,
                 categories=kd.CATEGORY_ORDER,
-                venues=sorted({d["venue"] for d in ds}, key=an.venue_order),
+                venues=sorted({d["venue"] for d in ds if an.race_kind(d.get("grade"))}, key=an.venue_order),
                 bank333=sorted(an.BANK_333), bank500=sorted(an.BANK_500))
 
 
@@ -222,8 +223,10 @@ def build_site(ds: list[dict], days: list[date], out: Path = ROOT / "site", log=
         build_riders(ds, races_raw, out)
     nt.compile_notes()
     shutil.copy(nt.NOTES_JSON, out / "data" / "notes.json")
-    meta = dict(updated=datetime.now(JST).strftime("%m/%d %H:%M"), days=names, count=len(ds),
-                oldest=min((x["date"] for x in ds), default=None), last=max((x["date"] for x in ds), default=None),
+    f1 = [x for x in ds if an.race_kind(x.get("grade")) == "F1"]
+    meta = dict(updated=datetime.now(JST).strftime("%m/%d %H:%M"), days=names, count=len(f1),
+                count9=sum(1 for x in ds if an.race_kind(x.get("grade")) == "G" and x["n_cars"] == 9),
+                oldest=min((x["date"] for x in f1), default=None), last=max((x["date"] for x in f1), default=None),
                 repo=os.environ.get("GITHUB_REPOSITORY", "ryuuumi/keirin-f1"))
     dump(out / "data" / "meta.json", meta)
     for f in (out / "data").glob("day-*.json"):
