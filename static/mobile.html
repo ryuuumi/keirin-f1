@@ -230,6 +230,52 @@ mark{background:var(--hot-soft);color:inherit;border-radius:2px}
 .waitc{color:var(--warn);font-weight:700}
 .tag.h{border-color:var(--hot);color:var(--hot)}
 .few{color:var(--muted)}
+/* グレード開催 */
+#today.gmode:not([hidden]){display:flex!important;flex-direction:column}
+#today.gmode .rcol{display:none}
+.gb{font-size:.66rem;font-weight:700;color:var(--panel);background:var(--warn);border-radius:4px;padding:0 5px;margin-right:4px}
+.gdays{display:flex;gap:4px;overflow-x:auto}
+.gdays button{flex:none;padding:5px 10px;border-radius:8px;border:1px solid var(--line);font:inherit;font-weight:700;font-size:.8rem;color:var(--muted);background:var(--panel);cursor:pointer;line-height:1.3}
+.gdays button.on{background:var(--accent);color:var(--panel);border-color:var(--accent)}
+.gdays button small{display:block;font-size:.6rem;font-weight:400}
+.gdays button:disabled{opacity:.45;cursor:default}
+.grg{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
+.grg button{padding:6px 0;border-radius:6px;border:1px solid var(--line);background:var(--panel);font:inherit;font-weight:700;font-size:.85rem;color:var(--ink);cursor:pointer;position:relative}
+.grg button.on{background:var(--accent);color:var(--panel);border-color:var(--accent)}
+.grg .ck{position:absolute;top:-7px;right:-3px;font-size:.6rem;color:var(--panel);background:var(--accent);border-radius:99px;padding:0 4px}
+.cbtn{display:flex;gap:3px;flex-wrap:wrap}
+.cbtn button{width:36px;height:36px;border-radius:6px;border:1px solid var(--line);background:var(--bg);font:inherit;font-weight:700;font-family:var(--f-num);color:var(--ink);cursor:pointer}
+.cbtn button.on{background:var(--accent);color:var(--panel);border-color:var(--accent)}
+.cbtn button.inh{border:2px dashed var(--accent);color:var(--accent);background:var(--accent-soft)}
+.cbtn button.clr{width:28px;color:var(--muted)}
+.cbtn button:disabled{opacity:.5;cursor:default}
+.sv{display:inline-grid;place-items:center;min-width:22px;height:22px;border-radius:5px;font-weight:700;font-family:var(--f-num);font-size:.78rem;color:var(--warn);border:1px solid var(--warn)}
+.sv.off{border-color:var(--line);color:var(--muted)}
+.svl{font-size:.6rem;color:var(--muted)}
+.sv2{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:4px;font-weight:700;font-family:var(--f-num);font-size:.75rem;background:var(--accent);color:var(--panel)}
+.glc{text-align:center;font-family:var(--f-num);font-weight:700}.glc.inh{color:var(--muted);font-weight:400}
+.glc sup{font-size:.55rem;color:var(--me)}
+.ghist{font-size:.84rem}
+.grow{border-top:1px solid var(--line);padding:7px 0;display:flex;flex-direction:column;gap:5px}
+.grow .l1{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.grow.out{opacity:.55}.grow.out .nm2{text-decoration:line-through}
+.garea{font-size:.72rem;font-weight:700;color:var(--panel);background:var(--accent);border-radius:6px;padding:2px 8px;align-self:flex-start;margin-top:6px}
+.gin{width:100%;min-width:0;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.ghist{font-family:var(--f-num);font-weight:700;font-size:.78rem}
+.gprev{font-size:.74rem;color:var(--muted);overflow-wrap:anywhere}.gprev b{color:var(--ink);font-weight:400}
+.gbd{font-size:.74rem;font-weight:700;border-radius:4px;padding:0 5px;background:var(--hot-soft);color:var(--hot)}
+.lines2{display:inline-flex;gap:4px;flex-wrap:wrap}.lines2 .lg{display:inline-flex;gap:1px;padding:2px;border:1px solid var(--line);border-radius:5px}
+table.gt{border-collapse:collapse;width:100%;font-size:.8rem}
+table.gt th,table.gt td{padding:5px 4px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap;vertical-align:middle}
+table.gt th{font-size:.68rem;color:var(--muted)}
+table.gt td.gnote{white-space:normal;min-width:170px}
+.g-pc{display:none}
+@media (min-width:900px){.g-pc{display:block}.g-sp{display:none}}
+.gzone{font-size:.75rem;font-weight:700;color:var(--accent);border-top:2px solid var(--accent);padding-top:3px;margin-top:6px}
+.gpt{display:flex;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid var(--line);font-size:.85rem}
+.gpt .gr2{width:2em;text-align:center;font-family:var(--f-num);color:var(--muted)}
+.gpt .gpr{margin-left:auto;font-family:var(--f-num);font-size:.78rem;color:var(--muted)}
+.gpt .gtot{font-family:var(--f-num);min-width:2.2em;text-align:right}
 .catnote{color:var(--warn)}
 tr.sub td{font-size:.72rem;color:var(--muted)}
 details.hint summary{cursor:pointer;color:var(--accent);font-weight:700}
@@ -375,7 +421,7 @@ const gradeHTML=g=>g?`<span class="grade">${g}</span>`:`<span class="grade off">
   ファイルの形：{v:1, col:{集まりの名前:{ID:{…, _t:書いた時刻, _del:消したしるし}}}}
   同じIDは _t が新しいほうを採る。保存の直前に最新を読み直して合わせるので、PCとスマホで書いても消えない */
 // riders/venues＝S評価・まとめ（小さい）、rnotes/vnotes＝短評（たまっていく）。分けておくと、S評価を押すたびに短評全部を読み書きしなくて済む
-const MY_FILES=["riders","venues","rnotes","vnotes","hansei","kizuki"];
+const MY_FILES=["riders","venues","rnotes","vnotes","hansei","kizuki","kaisai"];
 const MY={tok:store.get("tok",""),exp:store.get("exp",""),cache:{},data:{},pending:store.get("pending",[]),state:"",msg:"",busy:false,timer:null,lastOk:store.get("lastOk","")};
 if(!Array.isArray(MY.pending))MY.pending=[];
 MY.pending.forEach((o,i)=>{if(o&&!o.k)o.k="old"+i});
@@ -755,7 +801,7 @@ $("#tok-del").onclick=()=>{const b=$("#tok-del");
   if(!b.dataset.armed){b.dataset.armed="1";b.textContent=MY.pending.length?`未送信${MY.pending.length}件も消えます。もう一度押すと消します`:"もう一度押すと消します";return}
   delete b.dataset.armed;b.textContent="この端末の合言葉を消す";MY.tok="";store.set("tok","");MY.pending=[];store.set("pending",[]);MY.state="";MY.msg="";OPEN_BOX=null;rebuildMy();showSettings();rerender()};
 $("#sync").onclick=()=>{location.hash="#settings"};
-function rerender(){const v=location.hash.slice(1);if(v==="venue")showVenue();else if(v==="riders")showRiders();else if(v==="hansei")showHansei();drawRaceNotes();drawRaceHs();const k=$("#sheet").dataset.key;if(k&&$("#sheet .sheet"))openRider(k,SHEET_TODAY,true)}
+function rerender(){const v=location.hash.slice(1);if(st.grade&&$("#grade-view"))showGrade(st.grade);if(v==="venue")showVenue();else if(v==="riders")showRiders();else if(v==="hansei")showHansei();drawRaceNotes();drawRaceHs();const k=$("#sheet").dataset.key;if(k&&$("#sheet .sheet"))openRider(k,SHEET_TODAY,true)}
 
 /* ---------- 画面切替 ---------- */
 const VIEWS=["today","trend","venue","riders","hansei","settings"];
@@ -772,12 +818,15 @@ function dayLabel(d,i){const [y,m,dd]=d.split("-");return `${i===0?"今日":i===
 async function showToday(){
   $("#days").innerHTML=META.days.map((d,i)=>`<button class="${i===st.day?"on":""}" data-i="${i}">${dayLabel(d,i)}</button>`).join("");
   $("#rr").innerHTML="";$("#stick").hidden=true;
+  $("#today").classList.toggle("gmode",!!st.grade);
+  if(st.grade&&(META.grades||[]).some(g=>g.id===st.grade)){$("#venues").innerHTML=gradePills()+venuePills(DAYS[META.days[st.day]]);$("#races").innerHTML="";$("#manual").hidden=true;$("#pcbar").hidden=true;return showGrade(st.grade)}
+  st.grade=null;$("#today").classList.remove("gmode");if(META.pc)$("#pcbar").hidden=false;
   if(META.pc&&!DAYS[META.days[st.day]])$("#race").innerHTML=`<div class="card empty">読み込み中…（このPCで分析するときは1〜3分かかります）</div>`;
   let D;try{D=await loadDay(st.day)}catch(e){$("#venues").innerHTML="";$("#races").innerHTML="";$("#manual").hidden=true;
     $("#race").innerHTML=`<div class="card empty">データを読み込めませんでした<br><span class="muted">${esc(e.message)}</span><br><button class="btn" id="retry">もう一度読み込む</button></div>`;$("#retry").onclick=()=>showToday();return}
-  if(!D.venues.length){$("#venues").innerHTML="";$("#races").innerHTML="";$("#manual").hidden=true;$("#race").innerHTML=`<div class="card empty">この日のF1開催はありません（または出走表がまだ出ていません）</div>`;return}
+  if(!D.venues.length){$("#venues").innerHTML=gradePills();$("#races").innerHTML="";$("#manual").hidden=true;$("#race").innerHTML=`<div class="card empty">この日のF1開催はありません（または出走表がまだ出ていません）</div>`;return}
   if(st.venue>=D.venues.length)st.venue=0;
-  $("#venues").innerHTML=D.venues.map((v,i)=>`<button class="pill ${i===st.venue?"on":""}" data-i="${i}">${esc(v.venue)}<small>${v.bank.replace("m","")}</small></button>`).join("");
+  $("#venues").innerHTML=gradePills()+venuePills(D);
   const V=D.venues[st.venue];
   if(st.race>=V.races.length)st.race=0;
   $("#races").innerHTML=V.races.map((r,i)=>`<button class="${i===st.race?"on":""}" data-i="${i}">${r.no}R</button>`).join("");
@@ -786,7 +835,14 @@ async function showToday(){
   store.set("pos",{day:META.days[st.day],venue:V.venue,race:st.race});
 }
 $("#days").onclick=e=>{const b=e.target.closest("button");if(!b)return;st.day=+b.dataset.i;st.venue=0;st.race=0;st.s="n";st.scope=null;st.manual=null;showToday()};
-$("#venues").onclick=e=>{const b=e.target.closest("button");if(!b)return;st.venue=+b.dataset.i;st.race=0;st.s="n";st.scope=null;st.manual=null;showToday()};
+$("#venues").onclick=e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.g){st.grade=b.dataset.g;showToday();return}
+  st.grade=null;st.venue=+b.dataset.i;st.race=0;st.s="n";st.scope=null;st.manual=null;showToday()};
+function venuePills(D){return (D?.venues||[]).map((v,i)=>`<button class="pill ${!st.grade&&i===st.venue?"on":""}" data-i="${i}">${esc(v.venue)}<small>${v.bank.replace("m","")}</small></button>`).join("")}
+// グレード開催（4日制以上）のボタン：開催中と、これから始まる開催（あっせん情報が出ていれば事前評価できる）
+function gradePills(){return (META.grades||[]).map(g=>{const t=ymd(new Date()),dn=gDayNo(g,t);
+  return `<button class="pill ${st.grade===g.id?"on":""}" data-g="${esc(g.id)}"><span class="gb">${esc(g.grade)}</span>${esc(g.venue)}<small>${esc(g.title)}・${dn>0?dn+"日目":md(g.start)+"から"}</small></button>`}).join("")}
+const gDayNo=(g,t)=>{if(t<g.start||t>g.end)return 0;return Math.round((new Date(t)-new Date(g.start))/864e5)+1};
 $("#races").onclick=e=>{const b=e.target.closest("button");if(!b)return;st.race=+b.dataset.i;st.s="n";st.scope=null;st.manual=null;showToday()};
 
 function showRace(D,V,R){
@@ -957,7 +1013,9 @@ async function openRider(key,today,keep){
 /* 選手の画面の短評：過去の分を先に見せ、書く欄は押したときだけ開く */
 let SHEET_VF="すべて";
 function sheetNotesHTML(key,name,ctx){
-  const all=notesOf(key),places=["すべて",...new Set(all.map(x=>x.place).filter(Boolean))];
+  // グレード画面の短評は名前のキー（nm…）で残ることがあるので、名前のキーの分も合わせて出す
+  const nmk="nm"+String(name||"").replace(/\s/g,"");
+  const all=(nmk!==key?[...notesOf(key),...notesOf(nmk)]:notesOf(key)).sort(noteSort),places=["すべて",...new Set(all.map(x=>x.place).filter(Boolean))];
   if(!places.includes(SHEET_VF))SHEET_VF="すべて";
   const list=all.filter(x=>SHEET_VF==="すべて"||x.place===SHEET_VF);
   const bid="sheet-"+key;
@@ -1033,6 +1091,137 @@ async function showTrend(){
   $("#tr-body").innerHTML=(S.sum.n?catTableHTML(filterRows({...f,cat:"すべて"}))+statsHTML(S):`<div class="card empty">条件に合うレースがありません</div>`)+GLOSSARY;}
 
 /* ---------- 競輪場 ---------- */
+/* ---------- グレード開催（4日制以上）：事前評価・毎日の調子・累計ポイント ----------
+  データ：data/grade-{開催ID}.json（grade.py が書く）
+  保存：my/kaisai.json の col[開催ID] に「{日}:{選手の名前キー}」→ {g:評価, n:短評}（日は pre / d1 / d2 …）
+  その日の短評は選手の短評（my/rnotes.json）にも「g-{開催ID}-{日}-{名前キー}」で1件だけ残す（直すと上書き、空にすると消す）
+  調子は「翌日に向けた評価」。押していない選手は前の日（初日は事前評価）の評価を引き継いで表示する */
+const GDATA={};const GS={};let GAF="地区別";
+const WHITE_N="①②③④⑤⑥⑦⑧⑨",BLACK_N="❶❷❸❹❺❻❼❽❾";
+async function loadGrade(id){if(!GDATA[id])GDATA[id]=await getJSON(`data/grade-${id}.json`);return GDATA[id]}
+const gRec=(id,dk,nk)=>myGet("kaisai",id,`${dk}:${nk}`)||{};
+function gPrev(G,dk,nk){ // 前の日（さかのぼって）→ 事前評価
+  const n=dk==="pre"?0:+dk.slice(1);for(let i=n-1;i>=0;i--){const k=i===0?"pre":"d"+i,v=gRec(G.id,k,nk);if(v.g)return {g:v.g,n:v.n||"",from:i===0?"事前評価":G.days[i-1].label}}return null}
+function gMark(r,race){const n=+r.rank_text;if(n>=1&&n<=9)return (/特選|特別優秀|ダイヤ|白虎|青龍/.test(race.cat_raw)?BLACK_N:WHITE_N)[n-1];return r.rank_text||""}
+const gShortCat=c=>String(c).replace(/^S級\s*/,"").replace("一次予選","一予").replace("二次予選","二予").replace("ダイヤモンドレース","ダイヤ").replace(/\((東|西)日本\)|（(東|西)日本）/,"");
+function gHist(G,nk,beforeDay){return G.races.filter(r=>r.day<beforeDay&&r.has_result).flatMap(r=>r.riders.filter(x=>x.nkey===nk).map(x=>`${r.day===1?"初":r.day}${gShortCat(r.cat_raw)}${gMark(x,r)}`)).join(" ")}
+// 一次予選のポイント
+function gPoints(G){const P=G.points;if(!P)return null;const m={};
+  for(const r of G.races){const slot=/一次予選\s*1/.test(r.cat_raw)?"r1":/一次予選\s*2/.test(r.cat_raw)?"r2":"";if(!slot||!r.has_result)continue;
+    for(const x of r.riders){const o=m[x.nkey]||(m[x.nkey]={nkey:x.nkey,key:x.key,name:x.name,car:x.car,area:x.area,score:x.score,ew:r.ew,runs:[],total:0});
+      const n=+x.rank_text;if(!(n>=1&&n<=9)&&(!x.rank_text||/欠/.test(x.rank_text)))continue; // 欠場・着なしは走っていない扱い
+      const pt=n>=1&&n<=9?(slot==="r1"?P.p1:P.p2)[n-1]:/失/.test(x.rank_text)?0:1;o.runs.push({slot,mark:gMark(x,r),pt});o.total+=pt;if(r.ew)o.ew=r.ew}}
+  return Object.values(m)}
+function gNeed(rest,table){if(rest<=0)return "済";for(let k=9;k>=1;k--)if(table[k-1]>=rest)return WHITE_N[k-1];return "×"}
+function gBtns(G,dk,nk,ro){const v=gRec(G.id,dk,nk),p=dk==="pre"?null:gPrev(G,dk,nk);
+  return `<div class="cbtn" role="group" aria-label="評価">${GRADES.map(g=>{const on=v.g===g,inh=!v.g&&p&&p.g===g;return `<button data-gk="${esc(dk)}|${esc(nk)}" data-g="${g}" class="${on?"on":inh?"inh":""}" aria-pressed="${!!(on||inh)}"${ro?" disabled":""}>${g}</button>`}).join("")}${ro?"":`<button class="clr" data-gclr="${esc(dk)}|${esc(nk)}" aria-label="取り消し">×</button>`}</div>`}
+const gSv=key=>{const g=riderNote(key).grade;return `<span class="svl">S評価</span>`+(g?`<span class="sv" title="S評価（選手の画面で変えられます）">${esc(g)}</span>`:`<span class="sv off" title="S評価（選手の画面で変えられます）">—</span>`)};
+async function showGrade(id){
+  let G;try{G=await loadGrade(id)}catch(e){$("#race").innerHTML=`<div class="card empty">グレード開催のデータを読み込めませんでした<br><span class="muted">${esc(e.message)}</span></div>`;return}
+  const t=ymd(new Date()),s=GS[id]=GS[id]||{};
+  const avail=new Set(G.races.map(r=>r.day));
+  if(!s.dk){const dn=G.days.findIndex(d=>d.date===t)+1;s.dk=dn>0&&avail.has(dn)?"d"+dn:(avail.size?"d"+Math.max(...avail):"pre")}
+  const ro=!MY.tok;
+  let h=`<div class="card" id="grade-view"><div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><h2><span class="gb">${esc(G.grade)}</span>${esc(G.title)}</h2><span class="muted">${esc(G.venue)} ${esc(G.bank||"")} ・ ${G.days.length}日間</span><span class="nstat"></span></div>
+    <div class="gdays">${[["pre","事前評価",""],...G.days.map(d=>["d"+d.no,d.label,md(d.date)])].map(([k,l,dt])=>{const dis=k!=="pre"&&!avail.has(+k.slice(1));return `<button data-gday="${k}" class="${s.dk===k?"on":""}"${dis?" disabled":""}>${l}${dt===md(t)?"（今日）":""}<small>${dt||"開催前"}${dis?"・まだ":""}</small></button>`}).join("")}${G.points?`<button data-gday="pts" class="${s.dk==="pts"?"on":""}">累計ポイント<small>一次予選</small></button>`:""}<button data-gday="list" class="${s.dk==="list"?"on":""}">評価一覧<small>全員×日</small></button></div>`;
+  if(ro)h+=`<div class="muted">評価を入れるには <a href="#settings">設定</a> で合言葉を貼ってください</div>`;
+  if(s.dk==="pre")h+=gPreHTML(G,ro);else if(s.dk==="pts")h+=gPtsHTML(G);else if(s.dk==="list")h+=gListHTML(G);else h+=gDayHTML(G,+s.dk.slice(1),s,ro);
+  $("#race").innerHTML=h+`</div>`;showSync();
+  const on=$("#grade-view .gdays button.on");if(on)on.scrollIntoView({block:"nearest",inline:"center"}); // 選んでいる日を見える位置に
+}
+function gPreHTML(G,ro){
+  const AREAS7=["北日本","関東","南関東","中部","近畿","中四国","九州"],KO={SS:0,S1:1,S2:2};
+  const info={};for(const r of G.races)for(const x of r.riders)info[x.nkey]=x; // 出走表から得点・脚質・選手キーを補う
+  const ents=(G.entrants||[]).map(e=>({...e,...(info[e.nkey]?{score:info[e.nkey].score,style:info[e.nkey].style,key:info[e.nkey].key}:{}),key:(info[e.nkey]||{}).key||e.nkey}));
+  const done=ents.filter(e=>gRec(G.id,"pre",e.nkey).g).length;
+  let h=`<div class="muted">出場予定 ${ents.length}人のうち ${done}人を評価済み（あっせん情報より）。初日の出走表の「前の評価」に出ます。メモは選手の画面の短評にも残ります。</div>
+    <div class="vtags">${["地区別","級班順","脚質 逃・両","脚質 追"].map(a=>`<button class="${GAF===a?"on":""}" data-gaf="${a}">${a}</button>`).join("")}</div>`;
+  if(!ents.length)return h+`<div class="empty">あっせん情報がまだ出ていません</div>`;
+  let list=ents.filter(e=>!e.out);if(GAF==="脚質 逃・両")list=list.filter(e=>e.style&&e.style!=="追");if(GAF==="脚質 追")list=list.filter(e=>e.style==="追");
+  const row=e=>{const v=gRec(G.id,"pre",e.nkey);return `<div class="grow ${e.out?"out":""}"><div class="l1"><button class="nm2" data-gopen="${esc(e.key)}" data-name="${esc(e.name)}">${esc(e.name)}</button><span class="muted">${esc(e.pref)} ${esc(e.klass)} ${e.term?e.term+"期":""}${e.score?" "+e.score:""}${e.style?" "+esc(e.style):""}</span>${gSv(e.key)}</div>
+    ${e.out?`<div class="muted">欠場</div>`:`${gBtns(G,"pre",e.nkey,ro)}<input class="gin" data-gnote="pre|${esc(e.nkey)}" data-keep="gn-${esc(G.id)}-pre-${esc(e.nkey)}" value="${esc(dv("gn-"+G.id+"-pre-"+e.nkey,v.n||""))}" placeholder="事前のメモ（任意）"${ro?" disabled":""}>`}</div>`};
+  if(GAF==="地区別"){for(const a of AREAS7){const rs=list.filter(e=>e.area===a).sort((x,y)=>(KO[x.klass]??9)-(KO[y.klass]??9)||(y.score||0)-(x.score||0));if(rs.length)h+=`<div class="garea">${a} ${rs.length}人</div>`+rs.map(row).join("")}}
+  else h+=list.sort((x,y)=>(KO[x.klass]??9)-(KO[y.klass]??9)||(y.score||0)-(x.score||0)).map(row).join("");
+  const outs=ents.filter(e=>e.out);if(outs.length)h+=`<div class="garea" style="background:var(--muted)">欠場 ${outs.length}人</div>`+outs.map(row).join("");
+  return h}
+function gDayHTML(G,day,s,ro){
+  const races=G.races.filter(r=>r.day===day).sort((a,b)=>a.no-b.no);if(!races.length)return `<div class="empty">この日の出走表はまだありません</div>`;
+  if(!races.some(r=>r.no===s.race))s.race=races[0].no;
+  const R=races.find(r=>r.no===s.race),dk="d"+day,dlab=G.days[day-1]?.label||day+"日目";
+  const filled=r=>r.riders.every(x=>gRec(G.id,dk,x.nkey).g||gPrev(G,dk,x.nkey));
+  const pts=G.points&&day>=2?Object.fromEntries((gPoints(G)||[]).map(o=>[o.nkey,o])):null;
+  const isR2=/一次予選\s*2/.test(R.cat_raw),showB=pts&&isR2&&G.points.border;
+  let h=`<div class="grg">${races.map(r=>`<button data-grace="${r.no}" class="${r.no===s.race?"on":""}">${r.no}R${filled(r)?`<span class="ck">✓</span>`:""}</button>`).join("")}</div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h2>${R.no}R ${esc(gShortCat(R.cat_raw))}${R.ew?`（${esc(R.ew)}日本）`:""}</h2>
+    <span class="lines2">${(R.lines||[]).map(l=>`<span class="lg">${l.map(c=>car(c,"xs")).join("")}</span>`).join("")}</span></div>
+    <div class="muted">この日（${esc(dlab)} ${md(G.days[day-1]?.date)}）のレースを見て、その夜に入れる評価です（<b>翌日に向けた調子</b>）。点線＝前の日の評価をそのまま使っている（変わった選手だけ押す）。×で取り消し。</div>`;
+  const rows=R.riders.map(x=>{const v=gRec(G.id,dk,x.nkey),p=gPrev(G,dk,x.nkey),o=pts&&pts[x.nkey];
+    const r1=o&&o.runs.find(q=>q.slot==="r1"),bd=showB&&r1&&!x.rank_text?gNeed(G.points.border-r1.pt,G.points.p2):"";
+    return {x,v,p,r1,bd,runs:o?o.runs:[],hist:gHist(G,x.nkey,day)}});
+  // スマホ：1人2〜3段
+  const runTxt=runs=>runs.map(q=>`${q.slot==="r1"?"一予1":"一予2"} ${q.mark} ${q.pt}点`).join(" / ");
+  h+=`<div class="g-sp">`+rows.map(({x,v,p,r1,bd,runs,hist})=>`<div class="grow"><div class="l1">${car(x.car)}<button class="nm2" data-gopen="${esc(x.key)}" data-name="${esc(x.name)}">${esc(x.name)}</button><span class="muted">${esc(x.area||x.pref)} ${x.score??""}</span>${gSv(x.key)}<span class="ghist">${esc(hist)}</span>${runs.length?`<span class="muted">${esc(runTxt(runs))}（計${runs.reduce((a,q)=>a+q.pt,0)}点）</span>`:""}${bd?`<span class="gbd" title="二次予選Bに届くのに必要な着（目安）">ボーダー${esc(bd)}</span>`:""}${x.rank_text?`<span class="muted">結果 ${esc(gMark(x,R))}</span>`:""}</div>
+    ${gBtns(G,dk,x.nkey,ro)}${p&&p.n?`<div class="gprev">${esc(p.from)}の短評：<b>${esc(p.n)}</b></div>`:""}
+    <input class="gin" data-gnote="${dk}|${esc(x.nkey)}" data-rkey="${esc(x.key)}" data-name="${esc(x.name)}" data-keep="gn-${esc(G.id)}-${dk}-${esc(x.nkey)}" value="${esc(dv("gn-"+G.id+"-"+dk+"-"+x.nkey,v.n||""))}" placeholder="短評（選手の画面にも残る）"${ro?" disabled":""}></div>`).join("")+`</div>`;
+  // PC：横長の表
+  h+=`<div class="g-pc tw"><table class="gt"><thead><tr><th>車</th><th>選手</th><th>地区</th><th>得点</th><th>S評価</th><th>これまで</th>${pts?"<th>一予1</th>":""}${showB?"<th>ボーダー（目安）</th>":""}<th>前の評価・短評</th><th>今日の調子（翌日に向けて）</th><th>短評</th></tr></thead><tbody>`+
+    rows.map(({x,v,p,r1,bd,hist})=>`<tr><td>${car(x.car)}</td><td><button class="nm2" data-gopen="${esc(x.key)}" data-name="${esc(x.name)}">${esc(x.name)}</button></td><td>${esc(x.area||x.pref)}</td><td class="n">${x.score??""}</td><td>${gSv(x.key)}</td><td class="ghist">${esc(hist)}</td>${pts?`<td>${r1?esc(r1.mark)+" "+r1.pt+"点":""}</td>`:""}${showB?`<td>${bd?`<span class="gbd">${esc(bd)}</span>`:""}</td>`:""}
+      <td class="gnote">${p?`<b>${esc(p.g)}</b> ${esc(p.from)}${p.n?`：<span class="muted">${esc(p.n)}</span>`:""}`:"—"}</td><td>${gBtns(G,dk,x.nkey,ro)}</td>
+      <td class="gnote"><input class="gin" data-gnote="${dk}|${esc(x.nkey)}" data-rkey="${esc(x.key)}" data-name="${esc(x.name)}" data-keep="gn-${esc(G.id)}-${dk}-${esc(x.nkey)}" value="${esc(dv("gn-"+G.id+"-"+dk+"-"+x.nkey,v.n||""))}" placeholder="短評"${ro?" disabled":""}></td></tr>`).join("")+`</tbody></table></div>`;
+  const next=races.find(r=>r.no>R.no);
+  h+=`<div class="edrow">${next?`<button class="btn fill" data-grace="${next.no}" data-gtop="1">次のレース（${next.no}R）へ</button>`:`<span class="muted">${esc(dlab)}の最後のレースです</span>`}
+    <span class="muted">これまで＝この開催の着（白抜き数字＝特選など）。${showB?`ボーダー＝一予1の点を足して二次予選Bの目安（${G.points.border}点）に届くのに必要な着。`:""}</span></div>`;
+  return h}
+function gPtsHTML(G){
+  const P=G.points,list=gPoints(G)||[];
+  const zs=P.zones||[],zoneOf=rank=>{const i=zs.findIndex(z=>rank<=z[0]);return i<0?zs.length:i};
+  const sect=(arr,label)=>{arr.sort((a,b)=>b.total-a.total||(b.score||0)-(a.score||0));let h=label?`<div class="garea">${esc(label)} ${arr.length}人</div>`:"";let prevZ=-1;
+    arr.forEach((o,i)=>{const rank=i+1,z=zoneOf(rank);if(zs.length&&z!==prevZ){h+=`<div class="gzone">${esc(z<zs.length?zs[z][1]+"（"+((z?zs[z-1][0]:0)+1)+"〜"+zs[z][0]+"位）":"予選落ち")}</div>`;prevZ=z}
+      const later=G.races.filter(r=>r.has_result&&!/一次予選/.test(r.cat_raw)).flatMap(r=>r.riders.filter(x=>x.nkey===o.nkey).map(x=>`${r.day}日目${gShortCat(r.cat_raw)}${gMark(x,r)}`)).join(" ");
+      const cur=gLatest(G,o.nkey);
+      h+=`<div class="gpt"><span class="gr2">${rank}</span><button class="nm2" data-gopen="${esc(o.key)}" data-name="${esc(o.name)}">${esc(o.name)}</button><span class="muted">${esc(o.area||"")} ${o.score??""}</span>${cur?`<span class="sv2" title="今の調子">${esc(cur)}</span>`:""}<span class="gpr">${o.runs.map(q=>`${esc(q.mark)}${q.pt}`).join(" ")}${later?`<br><small>その後 ${esc(later)}</small>`:""}</span><b class="gtot">${o.total}</b></div>`});return h};
+  let h=`<div class="tw"><table class="gt"><thead><tr><th>着</th>${[1,2,3,4,5,6,7,8,9].map(n=>`<th>${n}</th>`).join("")}</tr></thead><tbody><tr><td>一次予選1</td>${P.p1.map(v=>`<td class="n">${v}</td>`).join("")}</tr><tr><td>一次予選2</td>${P.p2.map(v=>`<td class="n">${v}</td>`).join("")}</tr></tbody></table></div>
+    <div class="muted">落車・途中欠場など＝1点、失格＝0点（走る前の欠場は数えない）。累計の多い順、同点は競走得点の高い順（実際の割り振りとは違うことがあります）。名前の横の緑の四角＝今の調子。${P.zones?.length?"区切りは前の競輪祭版と同じ人数です。":"区切りの人数は未確認なので、線は引いていません。"}</div>`;
+  if(!list.length)return h+`<div class="empty">まだ一次予選の結果がありません</div>`;
+  if(P.split){h+=sect(list.filter(o=>o.ew==="東"),"東日本")+sect(list.filter(o=>o.ew==="西"),"西日本");const other=list.filter(o=>!o.ew);if(other.length)h+=sect(other,"東西不明")}
+  else h+=sect(list,"");
+  return h}
+// 今の調子（いちばん新しい日の評価。押していなければ引き継いだもの）
+function gLatest(G,nk){for(let i=G.days.length;i>=0;i--){const v=gRec(G.id,i?"d"+i:"pre",nk);if(v.g)return v.g}return ""}
+// 評価一覧：全員 × 事前・各日（シートの代わり）
+function gListHTML(G){
+  const ks=["pre",...G.days.map(d=>"d"+d.no)],heads=["事前",...G.days.map(d=>d.label.replace("日目",""))];
+  const ents=(G.entrants||[]).filter(e=>!e.out);const AREAS7=["北日本","関東","南関東","中部","近畿","中四国","九州"];
+  ents.sort((a,b)=>(AREAS7.indexOf(a.area)+1||9)-(AREAS7.indexOf(b.area)+1||9)||String(a.klass).localeCompare(String(b.klass)));
+  const rows=ents.map(e=>{let last="";const cells=ks.map(k=>{const v=gRec(G.id,k,e.nkey);if(v.g){last=v.g;return `<td class="glc">${esc(v.g)}${v.n?"<sup>✎</sup>":""}</td>`}return `<td class="glc inh">${last?esc(last):""}</td>`}).join("");
+    return `<tr><td><button class="nm2" data-gopen="${esc(e.key)}" data-name="${esc(e.name)}">${esc(e.name)}</button></td><td class="muted">${esc(e.area||"")}</td>${cells}</tr>`}).join("");
+  return `<div class="muted">薄い字＝前の日から引き継いだ評価。✎＝短評あり。名前を押すと選手の画面（短評も見られます）。</div>
+    <div class="tw"><table class="gt"><thead><tr><th>選手</th><th>地区</th>${heads.map(h=>`<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows||`<tr><td class="muted">出場予定の選手がまだいません</td></tr>`}</tbody></table></div>`}
+// グレード画面の操作
+document.addEventListener("click",e=>{
+  const box=e.target.closest("#grade-view");if(!box||!st.grade)return;const id=st.grade,s=GS[id]=GS[id]||{};
+  const b=e.target.closest("[data-gday],[data-grace],[data-gaf],[data-gk],[data-gclr],[data-gopen]");if(!b||b.disabled)return;
+  if(b.dataset.gopen){openRider(b.dataset.gopen,{name:b.dataset.name});return}
+  if(b.dataset.gday){s.dk=b.dataset.gday;showGrade(id);return}
+  if(b.dataset.gaf){GAF=b.dataset.gaf;showGrade(id);return}
+  if(b.dataset.grace){s.race=+b.dataset.grace;showGrade(id).then(()=>{if(b.dataset.gtop)$("#grade-view").scrollIntoView({block:"start"})});return}
+  const y=scrollY;
+  if(b.dataset.gk){const [dk,nk]=b.dataset.gk.split("|"),cur=gRec(id,dk,nk);if(myPut("kaisai",id,`${dk}:${nk}`,{...plain(cur),g:b.dataset.g}))showGrade(id).then(()=>scrollTo(0,y));return}
+  if(b.dataset.gclr){const [dk,nk]=b.dataset.gclr.split("|"),cur=gRec(id,dk,nk);if(cur.g){const r={...plain(cur)};delete r.g;if(myPut("kaisai",id,`${dk}:${nk}`,r))showGrade(id).then(()=>scrollTo(0,y))}}});
+// 短評は入力欄を離れたときに保存（1文字ごとには送らない）
+document.addEventListener("change",e=>{const el=e.target;if(!el.dataset?.gnote||!st.grade)return;const id=st.grade,G=GDATA[id];if(!G)return;
+  const [dk,nk]=el.dataset.gnote.split("|"),cur=gRec(id,dk,nk),text=el.value.trim();
+  if(!myPut("kaisai",id,`${dk}:${nk}`,{...plain(cur),n:text}))return;
+  delete DRAFT[`gn-${id}-${dk}-${nk}`];
+  document.querySelectorAll(`#grade-view input[data-gnote="${CSS.escape(el.dataset.gnote)}"]`).forEach(x=>{if(x!==el)x.value=el.value}); // スマホ用とPC用の欄をそろえる
+  // 選手の短評にも残す（同じ日・同じ選手は1件）
+  const nid=`g-${id}-${dk}-${nk}`;
+  if(!text){if(myRec("rnotes","n",nid))myDel("rnotes","n",nid);return}
+  const day=dk==="pre"?null:+dk.slice(1),R=day?G.races.find(r=>r.day===day&&r.riders.some(x=>x.nkey===nk)):null;
+  const ex=myGet("rnotes","n",nid);
+  myPut("rnotes","n",nid,{k:el.dataset.rkey||((G.races.flatMap(r=>r.riders).find(x=>x.nkey===nk)||{}).key)||nk,name:el.dataset.name||((G.entrants||[]).find(x=>x.nkey===nk)||{}).name||"",
+    d:day?G.days[day-1].date:ymd(new Date()),place:G.venue,where:`${G.title} ${day?G.days[day-1].label+(R?" "+R.no+"R":""):"事前評価"}`,text,c:ex?.c||Date.now()});});
+
 /* ---------- 当日予想：今日のラインごとに「同じ条件の過去ライン」の成績 ----------
   条件：同じ周長・同じ種別（まとめた種別）・同じ並び（まとめた並び）・同じ車数（4車以上はまとめる）・札（同県・地元・番手自力・番手後輩）
   30本に届かなければ 種別→並び の順に外す。今日の札の値が分からない項目は条件にしない。番手点数勝負は自分で付ける札なので条件にしない */
