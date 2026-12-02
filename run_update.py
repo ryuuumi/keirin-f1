@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import time
 from datetime import date, datetime, timedelta, timezone
 
@@ -37,7 +38,7 @@ def main():
     if a.mode == "daily":
         last = store.last_day(con)
         start = date.fromisoformat(last) - timedelta(days=1) if last else today - timedelta(days=7)
-        store.collect(start, today, con, log=print, deadline=deadline)
+        store.collect(start, today, con, grades=("F1", "G"), log=print, deadline=deadline)
         days = sorted({r["date"] for r in store.load_races(con) if r["date"] >= start.isoformat()})
         store.dump_jsonl(con, set(days))
         print(f"{store.progress.added} レース追加")
@@ -48,20 +49,38 @@ def main():
         # 最古の日は途中で止まっている可能性があるので含めて見直す（取得済みは飛ばす）
         end = date.fromisoformat(first) if first else today - timedelta(days=1)
         # まず取り込み済みのレースに netkeirin の値（H・B回数、選手ID）を足す
-        enriched = store.enrich_missing(con, deadline=deadline if end < since else time.time() + a.minutes * 30)
+        # （グレード開催のさかのぼりの時間を残すため、使うのは半分まで）
+        enriched = store.enrich_missing(con, deadline=time.time() + a.minutes * 30)
         store.dump_jsonl(con, enriched)
-        if end < since:
-            print("さかのぼる日はもうありません")
-            return
         before = {r["race_id"] for r in store.load_races(con)}
+        if end < since:
+            print("F1 は、さかのぼる日はもうありません")
+        # グレード開催（9車立て）は F1 とは別に、どこまでさかのぼったかを races/grade_backfill.json に残す
+        gstate = store.RACES_DIR / "grade_backfill.json"
+        gs = json.loads(gstate.read_text(encoding="utf-8")) if gstate.exists() else {}
+        gend = date.fromisoformat(gs["oldest"]) - timedelta(days=1) if gs.get("oldest") else today - timedelta(days=1)
+        # グレードがまだ残っているときは、F1 に使うのは残り時間の半分まで（両方が少しずつ進むように）
+        f1_deadline = time.time() + (deadline - time.time()) / 2 if gend >= since else deadline
         # 新しい日から古い日へ。開催一覧の確認も時間内に収める
         chunk_start = max(since, end - timedelta(days=30))
-        while time.time() < deadline and end >= since:
-            store.collect(chunk_start, end, con, log=print, deadline=deadline, newest_first=True)
-            if time.time() >= deadline:
+        while time.time() < f1_deadline and end >= since:
+            store.collect(chunk_start, end, con, log=print, deadline=f1_deadline, newest_first=True)
+            if time.time() >= f1_deadline:
                 break
             end = chunk_start - timedelta(days=1)
             chunk_start = max(since, end - timedelta(days=30))
+        while time.time() < deadline and gend >= since:
+            gstart = max(since, gend - timedelta(days=14))
+            store.collect(gstart, gend, con, grades=("G",), log=print, deadline=deadline, newest_first=True)
+            if time.time() >= deadline:
+                break  # 途中で止まった区間は次の回にもう一度見る（取り込み済みのレースは飛ばす）
+            gs["oldest"] = gstart.isoformat()
+            gstate.parent.mkdir(parents=True, exist_ok=True)
+            gstate.write_text(json.dumps(gs, ensure_ascii=False), encoding="utf-8")
+            print(f"グレード開催：{gstart} までさかのぼりました")
+            gend = gstart - timedelta(days=1)
+        if gend < since:
+            print("グレード開催も、さかのぼる日はもうありません")
         new_days = {r["date"] for r in store.load_races(con) if r["race_id"] not in before}
         store.dump_jsonl(con, new_days)
         print(f"{len(new_days)} 日分を追加")
@@ -71,7 +90,7 @@ def main():
 
     if mode_site:
         raw = store.load_races(con)
-        ds = an.derive_all(raw)
+        ds = an.derive_all(raw)  # F1 とグレード（9車）の両方。当日予想の照合は F1 だけを使う（site_builder.race_item）
         site_builder.build_site(ds, [today, today + timedelta(days=1)], races_raw={r["race_id"]: r for r in raw})
         print("ページを書き出しました")
         # グレード開催（4日制以上のG1・G2・G3）。F1 の分析とは別に grade/ に保存する。失敗してもページの公開は止めない
