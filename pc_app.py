@@ -57,8 +57,10 @@ def prepare():
     except Exception:
         pass
     STATE["ds"] = ds
-    STATE["meta"] = dict(count=len(ds), oldest=min((d["date"] for d in ds), default=None),
-                         last=max((d["date"] for d in ds), default=None))
+    f1 = [d for d in ds if an.race_kind(d.get("grade")) == "F1"]  # グレード（9車）は競輪場タブの切り替えでだけ使う
+    STATE["meta"] = dict(count=len(f1), oldest=min((d["date"] for d in f1), default=None),
+                         last=max((d["date"] for d in f1), default=None),
+                         count9=sum(1 for d in ds if an.race_kind(d.get("grade")) == "G" and d["n_cars"] == 9))
     STATE["ready"] = True
     print("準備ができました")
 
