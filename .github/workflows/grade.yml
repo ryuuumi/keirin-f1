@@ -1,0 +1,35 @@
+name: グレードの更新
+# ページのグレード画面の「結果と翌日の出走表を更新」ボタンから動く（手で Run workflow も可）。
+# グレード開催の結果と翌日の出走表だけを grade/ に取り込む（ページの書き出しはしない。数分で終わる）
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: grade
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  grade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: グレード開催の結果と翌日の出走表を取り込む
+        run: python run_update.py grade
+      - name: 保存
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -d grade ]; then git add grade; fi
+          git diff --cached --quiet || git commit -m "グレードを更新 $(TZ=Asia/Tokyo date +'%Y-%m-%d %H:%M')"
+          # ページからのメモ保存・毎日の更新と重なっても失敗しないよう、5回までやり直す
+          # 毎日の更新と同じ開催のファイルを同時に書いたときは、こちら（いま取り込んだ分）を採る（-X theirs）
+          ok=0; for i in 1 2 3 4 5; do if git pull --rebase -X theirs && git push; then ok=1; break; fi; git rebase --abort 2>/dev/null || true; [ $i -lt 5 ] && sleep $((i*5)); done; [ "$ok" = 1 ]
