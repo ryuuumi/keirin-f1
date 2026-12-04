@@ -280,6 +280,10 @@ button.sv{cursor:pointer;background:none;font-size:.78rem;padding:0}button.sv.of
 .ghist{font-family:var(--f-num);font-weight:700;font-size:.78rem}
 .grk{font-size:1.3rem;line-height:1;letter-spacing:1px;white-space:nowrap;background:none;border:0;padding:2px 0;color:var(--ink);cursor:pointer;font-family:inherit}
 .grk2{font-size:1.3rem;line-height:1;font-weight:700}
+.gtd{font-size:.66rem;font-weight:700;border-radius:4px;padding:0 5px;margin-right:4px;white-space:nowrap;vertical-align:middle}
+.gtd.now{background:var(--accent);color:var(--panel)}
+.gtd.prev{border:1px solid var(--muted);color:var(--muted)}
+.gag.prev{color:var(--ink);font-weight:400}
 .ghd{font-size:.72rem;color:var(--muted);width:100%}
 .gag{font-family:var(--f-num);font-weight:700;font-size:1rem}.gag.best{color:var(--hot)}
 .l2g{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--accent-soft);border-radius:6px;padding:3px 8px}
@@ -1331,6 +1335,13 @@ function gHist(G,nk,beforeDay){return G.races.filter(r=>r.day<beforeDay&&r.has_r
 const gHistHTML=hs=>hs.length?`<button type="button" class="grk" data-ghd="1" aria-expanded="false" title="押すと日・種別">${hs.map(h=>esc(h.m)).join("")}</button><span class="ghd" hidden>${esc(hs.map(h=>h.t+h.m).join("・"))}</span>`:`<span class="muted">—</span>`;
 // その日の着（結果が出ていれば）とタイム
 const gTodayHTML=(x,R,best)=>{const m=x.rank_text?gMark(x,R):"";return (m?`<span class="grk2">${esc(m)}</span>`:"")+gAgHTML(x,best)};
+// タイム：この日のレースの結果が出ていれば「当日」の着とタイム。まだなら、その選手のいちばん新しい結果の「前日」（2日以上前なら「◯日目」）のタイム
+function gTimeHTML(G,x,R,day,best,done){
+  if(done)return `<span class="gtd now">当日</span>${gTodayHTML(x,R,best)}`;
+  const pr=G.races.filter(r=>r.day<day&&r.has_result).sort((a,b)=>b.day-a.day||b.no-a.no).map(r=>({r,y:r.riders.find(y=>y.nkey===x.nkey)})).find(o=>o.y&&agNum(o.y)!=null);
+  if(!pr)return `<span class="muted">—</span>`;
+  const lab=pr.r.day===day-1?"前日":pr.r.day===1?"初日":pr.r.day+"日目";
+  return `<span class="gtd prev" title="${esc(lab)}のレースのタイム">${esc(lab)}</span><span class="gag prev">${agNum(pr.y).toFixed(1)}</span>`}
 // 前の日（さかのぼって）に書いた短評。評価は出さない
 function gPrevNote(G,dk,nk){const n=dk==="pre"?0:+dk.slice(1);for(let i=n-1;i>=0;i--){const v=gRec(G.id,i===0?"pre":"d"+i,nk);if(v.n)return {n:v.n,from:i===0?"事前評価":G.days[i-1].label}}return null}
 // 上がりタイム（その日のレースの結果）。いちばん速い人は赤字
@@ -1399,21 +1410,21 @@ function gDayHTML(G,day,s,ro){
     const r1=o&&o.runs.find(q=>q.slot==="r1"),bd=showB&&r1&&!x.rank_text?gNeed(G.points.border-r1.pt,G.points.p2):"";
     return {x,v,p,r1,bd,runs:o?o.runs:[],hist:gHist(G,x.nkey,day)}});
   const done=R.riders.some(x=>x.rank_text||agNum(x)!=null); // この日のレースの結果が出ているか
-  const tlab=`${esc(dlab)}の着・タイム`;
+  const tlab=day>1||done?"タイム":"";
   // スマホ：1人2〜3段
   const runTxt=runs=>runs.map(q=>`${q.slot==="r1"?"一予1":"一予2"} ${q.mark} ${q.pt}点`).join(" / ");
   h+=`<div class="g-sp">`+rows.map(({x,v,p,r1,bd,runs,hist})=>`<div class="grow"><div class="l1">${car(x.car)}<button class="nm2" data-gopen="${esc(x.key)}" data-name="${esc(x.name)}">${esc(x.name)}</button><span class="muted">${esc(x.area||x.pref)} ${x.score??""}</span>${gSv(x.key)}${runs.length?`<span class="muted">${esc(runTxt(runs))}（計${runs.reduce((a,q)=>a+q.pt,0)}点）</span>`:""}${bd?`<span class="gbd" title="二次予選Bに届くのに必要な着（目安）">ボーダー${esc(bd)}</span>`:""}</div>
-    <div class="l2g"><span class="lab">着順</span>${gHistHTML(hist)}${done?`<span class="lab">${tlab}</span>${gTodayHTML(x,R,best)}`:""}</div>
+    <div class="l2g"><span class="lab">着順</span>${gHistHTML(hist)}${tlab?`<span class="lab">${tlab}</span>${gTimeHTML(G,x,R,day,best,done)}`:""}</div>
     ${gSvPick(x.key)}${gBtns(G,dk,x.nkey,ro)}${p?`<div class="gprev">${esc(p.from)}の短評：<b>${esc(p.n)}</b></div>`:""}
     <input class="gin" data-gnote="${dk}|${esc(x.nkey)}" data-rkey="${esc(x.key)}" data-name="${esc(x.name)}" data-keep="gn-${esc(G.id)}-${dk}-${esc(x.nkey)}" value="${esc(dv("gn-"+G.id+"-"+dk+"-"+x.nkey,v.n||""))}" placeholder="短評（選手の画面にも残る）"${ro?" disabled":""}></div>`).join("")+`</div>`;
   // PC：横長の表
-  h+=`<div class="g-pc tw"><table class="gt"><thead><tr><th>車</th><th>選手</th><th>地区</th><th>得点</th><th>S評価</th><th>着順</th><th>${tlab}</th>${pts?"<th>一予1</th>":""}${showB?"<th>ボーダー（目安）</th>":""}<th>前の短評</th><th>今日の調子（翌日に向けて）</th><th>短評</th></tr></thead><tbody>`+
-    rows.map(({x,v,p,r1,bd,hist})=>`<tr><td>${car(x.car)}</td><td><button class="nm2" data-gopen="${esc(x.key)}" data-name="${esc(x.name)}">${esc(x.name)}</button></td><td>${esc(x.area||x.pref)}</td><td class="n">${x.score??""}</td><td>${gSv(x.key)}${gSvPick(x.key)}</td><td>${gHistHTML(hist)}</td><td class="n">${done?gTodayHTML(x,R,best):`<span class="muted">—</span>`}</td>${pts?`<td>${r1?esc(r1.mark)+" "+r1.pt+"点":""}</td>`:""}${showB?`<td>${bd?`<span class="gbd">${esc(bd)}</span>`:""}</td>`:""}
+  h+=`<div class="g-pc tw"><table class="gt"><thead><tr><th>車</th><th>選手</th><th>地区</th><th>得点</th><th>S評価</th><th>着順</th><th>タイム</th>${pts?"<th>一予1</th>":""}${showB?"<th>ボーダー（目安）</th>":""}<th>前の短評</th><th>今日の調子（翌日に向けて）</th><th>短評</th></tr></thead><tbody>`+
+    rows.map(({x,v,p,r1,bd,hist})=>`<tr><td>${car(x.car)}</td><td><button class="nm2" data-gopen="${esc(x.key)}" data-name="${esc(x.name)}">${esc(x.name)}</button></td><td>${esc(x.area||x.pref)}</td><td class="n">${x.score??""}</td><td>${gSv(x.key)}${gSvPick(x.key)}</td><td>${gHistHTML(hist)}</td><td class="n">${gTimeHTML(G,x,R,day,best,done)}</td>${pts?`<td>${r1?esc(r1.mark)+" "+r1.pt+"点":""}</td>`:""}${showB?`<td>${bd?`<span class="gbd">${esc(bd)}</span>`:""}</td>`:""}
       <td class="gnote">${p?`${esc(p.n)} <span class="muted">（${esc(p.from)}）</span>`:`<span class="muted">—</span>`}</td><td>${gBtns(G,dk,x.nkey,ro)}</td>
       <td class="gnote"><input class="gin" data-gnote="${dk}|${esc(x.nkey)}" data-rkey="${esc(x.key)}" data-name="${esc(x.name)}" data-keep="gn-${esc(G.id)}-${dk}-${esc(x.nkey)}" value="${esc(dv("gn-"+G.id+"-"+dk+"-"+x.nkey,v.n||""))}" placeholder="短評"${ro?" disabled":""}></td></tr>`).join("")+`</tbody></table></div>`;
   const next=races.find(r=>r.no>R.no);
   h+=`<div class="edrow">${next?`<button class="btn fill" data-grace="${next.no}" data-gtop="1">次のレース（${next.no}R）へ</button>`:`<span class="muted">${esc(dlab)}の最後のレースです</span>`}
-    <span class="muted">着順＝この開催の前の日までの着を左から古い順（白抜き数字＝予選など、黒い数字＝特選など。押すと日・種別）。${esc(dlab)}の着・タイム＝このレースの着と上がりタイム（オレンジ＝このレースでいちばん速い）。${showB?`ボーダー＝一予1の点を足して二次予選Bの目安（${G.points.border}点）に届くのに必要な着。`:""}</span></div>`;
+    <span class="muted">着順＝この開催の前の日までの着を左から古い順（白抜き数字＝予選など、黒い数字＝特選など。押すと日・種別）。タイム＝上がりタイム。<b>当日</b>（緑）＝このレースの着とタイム（オレンジ＝このレースでいちばん速い）、<b>前日</b>（灰色）＝このレースの結果が出るまでは前のレースのタイム。${showB?`ボーダー＝一予1の点を足して二次予選Bの目安（${G.points.border}点）に届くのに必要な着。`:""}</span></div>`;
   return h}
 function gPtsHTML(G){
   const P=G.points,list=gPoints(G)||[];
