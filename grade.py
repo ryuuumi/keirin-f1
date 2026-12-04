@@ -154,7 +154,8 @@ def rider_row(x: "kd.Rider", names: dict[str, str], old: dict | None = None) -> 
     return dict(car=x.car, name=x.name, key=k, nkey=nkey(x.name),
                 pref=x.pref or n.get("pref", ""), area=an.area_of(x.pref or n.get("pref", "")),
                 age=x.age, term=x.term or n.get("term"), klass=x.klass, style=x.style, score=x.score, mark=x.mark,
-                st=st, type=an.leader_type(n) if n else old.get("type"), rank=x.rank, rank_text=x.rank_text)
+                st=st, type=an.leader_type(n) if n else old.get("type"), rank=x.rank, rank_text=x.rank_text,
+                agari=x.agari or old.get("agari", ""), kim=x.kimarite or old.get("kim", ""))  # 上がりタイム・決まり手（結果が出たら）
 
 
 def race_row(r: "kd.Race", names: dict[str, str], old_r: dict | None = None) -> dict:
@@ -200,8 +201,8 @@ def update_meeting(slug: str, mid: str, today: date, log=print, venue: str = "",
             if kd.normalize_category(cname)[0] in NOT_S:
                 continue
             old_r = races.get(rid)
-            if old_r and old_r.get("has_result"):
-                continue  # 結果まで取り込み済み
+            if old_r and old_r.get("has_result") and any("agari" in x for x in old_r.get("riders", [])):
+                continue  # 結果まで取り込み済み（上がりタイムを持っていない前の形のものは1回だけ取り直す）
             want_result = dday <= today
             if old_r and not want_result and old_r.get("lines"):
                 continue  # 明日の出走表は取り込み済み
@@ -285,6 +286,42 @@ def build(out: Path, today: date, log=print) -> list[dict]:
         meta["grades"] = sorted(metas, key=lambda m: m["start"])
         meta_p.write_text(json.dumps(meta, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     return metas
+
+
+def refresh(today: date, log=print) -> list[str]:
+    """ページの「結果と翌日の出走表を更新」ボタン用（GitHub Actions の「グレードの更新」）。
+    開催中・これからの開催の結果と翌日の出走表だけを取り込み、grade/ に保存する（ページの書き出しはしない。
+    ページは合言葉があれば GitHub の grade/{10桁}.json を直接読む）"""
+    names: dict[str, str] = {}
+    try:  # 選手キーのつなぎ：前に取り込んだ分のキーを使う
+        for f in CACHE.glob("*.json") if CACHE.exists() else []:
+            d = json.loads(f.read_text(encoding="utf-8"))
+            for e in d.get("entrants", []):
+                if str(e.get("key", "")).startswith("nk"):
+                    names[e["nkey"]] = e["key"]
+    except Exception:
+        pass
+    todo: dict[str, tuple[str, str]] = {}
+    for f in CACHE.glob("*.json") if CACHE.exists() else []:
+        try:
+            d = json.loads(f.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if d.get("days") and d["days"][-1]["date"] >= (today - timedelta(days=1)).isoformat() \
+                and d["days"][0]["date"] <= (today + timedelta(days=2)).isoformat():
+            todo[f.stem] = (d["slug"], d.get("venue", ""))
+    # 明日までに始まる開催（まだ取り込んでいないもの）も開催一覧から探す（ページ2枚だけ）
+    for slug, mid, vname in find_meetings(today, ahead=1, log=log):
+        todo.setdefault(mid, (slug, vname))
+    done = []
+    for mid, (slug, vname) in todo.items():
+        try:
+            if update_meeting(slug, mid, today, log=log, venue=vname, names=names):
+                done.append(mid)
+                log(f"グレード開催 {mid} を更新しました")
+        except Exception as e:
+            log(f"グレード開催 {mid} を更新できませんでした: {e}")
+    return done
 
 
 if __name__ == "__main__":
