@@ -173,6 +173,12 @@ def trend_rows(ds: list[dict]) -> dict:
                 bank333=sorted(an.BANK_333), bank500=sorted(an.BANK_500))
 
 
+def memo_kind(grade: str | None) -> str:
+    """メモタブのレース形態：F1 → "F1"、G3 → "G3"、G1・G2・GP → "G12"、それ以外 → ""（出さない）"""
+    g = (grade or "").upper()
+    return "F1" if g == "F1" else "G3" if g == "G3" else "G12" if g.startswith("G") else ""
+
+
 def build_riders(ds: list[dict], races_raw: dict, out: Path):
     """選手一覧と、選手ごとの過去レース（新しい順20件）"""
     hist = defaultdict(list)
@@ -219,6 +225,11 @@ def build_site(ds: list[dict], days: list[date], out: Path = ROOT / "site", log=
         names.append(d.isoformat())
     log("傾向・選手を集計中…")
     dump(out / "data" / "trend.json", trend_rows(ds))
+    if days:  # メモタブ用：前日のレース一覧（F1・グレード）。今日の分はページが当日予想とグレードのデータから作る
+        y = (days[0] - timedelta(days=1)).isoformat()
+        dump(out / "data" / "recent.json", dict(date=y, races=[
+            dict(kind=memo_kind(d.get("grade")), venue=d["venue"], no=d["race_no"], cat=d["category"], rid=d["id"])
+            for d in sorted((x for x in ds if x["date"] == y and memo_kind(x.get("grade"))), key=lambda x: (an.venue_order(x["venue"]), x["race_no"]))]))
     if races_raw is not None:
         build_riders(ds, races_raw, out)
     nt.compile_notes()
