@@ -1,6 +1,7 @@
 """GitHub Actions（またはPC）で動かす更新処理。
 
   python run_update.py daily            … 直近の結果を取り込み、今日・明日のページを書き出す
+  python run_update.py grade            … グレード開催の結果と翌日の出走表だけ（ページの更新ボタン用）
   python run_update.py backfill --minutes 300 --since 2025-12-01
                                         … 過去の結果をさかのぼって取り込む（時間で区切って続きから）
 """
@@ -24,10 +25,15 @@ def today_jst() -> date:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=["daily", "backfill", "site"])
+    ap.add_argument("mode", choices=["daily", "backfill", "site", "grade"])
     ap.add_argument("--minutes", type=float, default=300)
     ap.add_argument("--since", default=None, help="backfill でさかのぼる最古の日 YYYY-MM-DD")
     a = ap.parse_args()
+
+    if a.mode == "grade":  # ページの更新ボタン：グレード開催の結果と翌日の出走表だけ（数分で終わる）
+        import grade
+        print(grade.refresh(today_jst()))
+        return
 
     con = store.connect()
     n = store.load_jsonl(con)
