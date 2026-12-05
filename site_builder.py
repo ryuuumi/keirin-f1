@@ -144,7 +144,16 @@ def build_day(ds: list[dict], d: date, log=print) -> dict:
 def trend_rows(ds: list[dict]) -> dict:
     """傾向・競輪場タブ用：1レース1行の要約（列名は cols）"""
     cols = ["date", "venue", "bank", "cls", "cat", "type", "shape", "n", "s", "s_win", "s_top3", "tsu",
-            "man", "tri", "kim", "hon", "tai", "low", "s_lead", "g"]  # g … "F1" / "G"（グレード）
+            "man", "tri", "kim", "hon", "tai", "low", "s_lead", "g", "lp", "si", "bi"]
+    # g … "F1" / "G"（グレード）
+    # lp … ライン（前から）と着順：「3車◎:2.5.9|2車○:1.4|単騎無:3」（車数のまとめ＋印、ラインの前から順の着。着外・失格などは9）
+    # si / bi … Sを取ったライン・Bを取ったラインの番号（lp の何番目か。無ければ null）。ページでSとBを選んで照合するのに使う
+    def lp_of(d):
+        rk = d["cars"]["rank"]
+        def r(c):
+            t = str(rk.get(c, rk.get(str(c), "")) or "")
+            return t if t.isdigit() and 1 <= int(t) <= 8 else "9"
+        return "|".join(f"{l['key_nos']}:" + ".".join(r(c) for c in l["cars"]) for l in d["L"])
     rows = []
     for d in ds:
         sl = d["L"][d["s_line"]] if d["s_line"] is not None else None
@@ -159,7 +168,7 @@ def trend_rows(ds: list[dict]) -> dict:
                      [low["pos"] if low["pos"] == "単騎" else
                       (f"{low['line_mark']}ライン" if low["line_mark"] != "無" else "印なしライン") + "の" + low["pos"],
                       low["rank"]] if low and low["rank"] is not None else None,
-                     d["s_leader"], an.race_kind(d.get("grade"))])
+                     d["s_leader"], an.race_kind(d.get("grade")), lp_of(d), d["s_line"], d["b_line"]])
     # ラインの特徴別の成績用：2車以上のライン1本1行
     lcols = ["race", "size", "s", "win", "top3", "l12", "bwin", "same", "local", "jiriki", "kohai"]
     b = lambda v: None if v is None else int(v)
