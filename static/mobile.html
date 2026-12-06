@@ -325,6 +325,8 @@ button.sv{cursor:pointer;background:none;font-size:.78rem;padding:0}button.sv.of
 .mmadd{min-height:44px;padding-inline:22px;font-size:.95rem}
 .gupd{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--accent-soft);border-radius:8px;padding:6px 10px;margin:6px 0;min-height:52px} /* 表示が変わっても高さが変わらず、下のボタンがずれない */
 .gupd .st{flex:1 1 12em}
+.fupd{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:.78rem}.fupd .st{flex:1 1 12em}.fupd .st.ng{color:var(--hot);font-weight:700}.fupd .st.ok{color:var(--accent);font-weight:700}.fupd .st.wt{color:var(--warn);font-weight:700}.fupd{min-height:56px}.fupd .btn{min-height:40px;font-size:.85rem}
+#ftoast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(58px + env(safe-area-inset-bottom,0px));z-index:30;background:var(--accent);color:var(--panel);font-weight:700;font-size:.85rem;border-radius:99px;padding:8px 16px;box-shadow:0 2px 10px #0004;max-width:calc(100% - 24px)}#ftoast.ng{background:var(--hot)}#fupd:empty{display:none}
 .gupd .st{font-size:.8rem;font-weight:700}.gupd .st.ng{color:var(--hot)}
 .gprev{font-size:.74rem;color:var(--muted);overflow-wrap:anywhere}.gprev b{color:var(--ink);font-weight:400}
 .gbd{font-size:.74rem;font-weight:700;border-radius:4px;padding:0 5px;background:var(--hot-soft);color:var(--hot)}
@@ -384,6 +386,7 @@ dl.gl dt{font-weight:700;white-space:nowrap}dl.gl dd{margin:0;color:var(--muted)
       <div class="card pcbar" id="pcbar" hidden></div>
       <div class="tabs" id="days"></div>
       <div class="scroll" id="venues"></div>
+      <div id="fupd"></div>
       <div class="rgrid" id="races"></div>
       <div id="race"></div>
       <div class="card manual" id="manual" hidden></div>
@@ -987,7 +990,7 @@ $("#tok-form").onsubmit=async e=>{e.preventDefault();
   if(!/^[\x21-\x7e]+$/.test(v)){setRes("ng","合言葉に使えない文字（空白・全角など）が入っています。GitHubでコピーした文字だけを貼ってください");return}
   const btn=$("#tok-save");btn.disabled=true;setRes("wait","確認中…");
   const prev=MY.tok;MY.tok=v;
-  try{await testToken();store.set("tok",v);MY.state="";MY.msg="";setRes("ok","つながりました。この端末から保存できます");await loadMy();rerender()}
+  try{await testToken();store.set("tok",v);MY.state="";MY.msg="";if(FUPD.state==="ng")Object.assign(FUPD,{state:"",msg:"",set:false});setRes("ok","つながりました。この端末から保存できます");await loadMy();rerender()}
   catch(err){MY.tok=prev;setRes("ng",err.auth?err.message:"GitHubにつながりませんでした。電波を確認して、もう一度押してください")}
   finally{btn.disabled=false;showSync()}};
 $("#tok-exp").onchange=()=>{MY.exp=$("#tok-exp").value;store.set("exp",MY.exp);showSync()};
@@ -997,7 +1000,7 @@ $("#tok-del").onclick=()=>{const b=$("#tok-del");
   if(!b.dataset.armed){b.dataset.armed="1";b.textContent=MY.pending.length?`未送信${MY.pending.length}件も消えます。もう一度押すと消します`:"もう一度押すと消します";return}
   delete b.dataset.armed;b.textContent="この端末の合言葉を消す";MY.tok="";store.set("tok","");MY.pending=[];store.set("pending",[]);MY.state="";MY.msg="";OPEN_BOX=null;rebuildMy();showSettings();rerender()};
 $("#sync").onclick=()=>{location.hash="#settings"};
-function rerender(){const v=location.hash.slice(1);if(st.grade&&$("#grade-view"))showGrade(st.grade);if(v==="venue")showVenue();else if(v==="riders")showRiders();else if(v==="hansei")showHansei();drawRaceNotes();drawRaceHs();const k=$("#sheet").dataset.key;if(k&&$("#sheet .sheet"))openRider(k,SHEET_TODAY,true)}
+function rerender(){const v=location.hash.slice(1);if(st.grade&&$("#grade-view"))showGrade(st.grade);if(v==="venue")showVenue();else if(v==="riders")showRiders();else if(v==="hansei")showHansei();fUpdDraw();drawRaceNotes();drawRaceHs();const k=$("#sheet").dataset.key;if(k&&$("#sheet .sheet"))openRider(k,SHEET_TODAY,true)}
 
 /* ---------- 画面切替 ---------- */
 const VIEWS=["today","trend","venue","riders","hansei","settings"];
@@ -1005,7 +1008,7 @@ function route(){const h=location.hash.slice(1);if(h==="memo"){location.replace(
   $("#sheet").innerHTML="";delete $("#sheet").dataset.key;
   VIEWS.forEach(x=>$("#"+x).hidden=x!==v);
   document.querySelectorAll(".bottom a").forEach(a=>a.classList.toggle("on",a.getAttribute("href")==="#"+v));
-  if(v==="trend")showTrend(); if(v==="venue")showVenue(); if(v==="riders")showRiders(); if(v==="settings")showSettings(); if(v==="hansei")showHansei(); if(v==="today"){drawRaceNotes();drawRaceHs()} window.scrollTo(0,0);}
+  if(v==="trend")showTrend(); if(v==="venue")showVenue(); if(v==="riders")showRiders(); if(v==="settings")showSettings(); if(v==="hansei")showHansei(); if(v==="today"){fUpdDraw();drawRaceNotes();drawRaceHs()} window.scrollTo(0,0);}
 addEventListener("hashchange",route);
 
 /* ---------- 当日予想 ---------- */
@@ -1014,9 +1017,9 @@ function dayLabel(d,i){const [y,m,dd]=d.split("-");return `${i===0?"今日":i===
 async function showToday(){
   $("#days").innerHTML=META.days.map((d,i)=>`<button class="${i===st.day?"on":""}" data-i="${i}">${dayLabel(d,i)}</button>`).join("");
   $("#rr").innerHTML="";$("#stick").hidden=true;
-  $("#today").classList.toggle("gmode",!!st.grade);
-  if(st.grade&&(META.grades||[]).some(g=>g.id===st.grade&&gShown(g))){$("#venues").innerHTML=gradePills()+venuePills(DAYS[META.days[st.day]]);$("#races").innerHTML="";$("#manual").hidden=true;$("#pcbar").hidden=true;return showGrade(st.grade)}
-  st.grade=null;$("#today").classList.remove("gmode");if(META.pc)$("#pcbar").hidden=false;
+  $("#today").classList.toggle("gmode",!!st.grade);fUpdDraw();
+  if(st.grade&&(META.grades||[]).some(g=>g.id===st.grade&&gShown(g))){let D0=DAYS[META.days[st.day]];if(!D0){try{D0=await loadDay(st.day)}catch(e){}} /* 読み直しの後などで未読みのときも、F1の競輪場ボタンを出す */$("#venues").innerHTML=gradePills()+venuePills(D0);$("#races").innerHTML="";$("#manual").hidden=true;$("#pcbar").hidden=true;return showGrade(st.grade)}
+  st.grade=null;$("#today").classList.remove("gmode");fUpdDraw();if(META.pc)$("#pcbar").hidden=false;
   if(META.pc&&!DAYS[META.days[st.day]])$("#race").innerHTML=`<div class="card empty">読み込み中…（このPCで分析するときは1〜3分かかります）</div>`;
   let D;try{D=await loadDay(st.day)}catch(e){$("#venues").innerHTML="";$("#races").innerHTML="";$("#manual").hidden=true;
     $("#race").innerHTML=`<div class="card empty">データを読み込めませんでした<br><span class="muted">${esc(e.message)}</span><br><button class="btn" id="retry">もう一度読み込む</button></div>`;$("#retry").onclick=()=>showToday();return}
@@ -1410,6 +1413,57 @@ async function gUpdPoll(){if(GUPD.state!=="run")return;const mins=Math.floor((Da
         Object.assign(GUPD,{state:"ng",msg:"取り込みに失敗しました。少しあとでもう一度押してください",link:run.html_url||GUPD.link});gUpdDraw();return}
       GUPD.msg=mins?`取り込み中…（${mins}分たちました。ふつう2〜3分）`:"取り込み中…（ふつう2〜3分）"}else if(r.status===403||r.status===404){GUPD.msg="取り込み中…（進み具合は見られません。数分後にページを開き直してください）"}}catch(e){}
   gUpdDraw();GUPD.timer=setTimeout(gUpdPoll,15000)}
+/* 「出走表と結果を更新」（当日予想・F1）：GitHub Actions の「毎日の更新」（.github/workflows/update.yml）を動かして、終わったら新しいデータを読み直す。
+   自動の更新と同じこと（結果の取り込み・今日と明日の出走表・前日タイム・グレード・ページの書き出し）をする。合言葉に Actions の Read and write が要る */
+const FUPD={state:"",msg:"",t0:0,timer:null,link:""};
+function fUpdHTML(){if(!META||META.pc||st.grade)return "";
+  if(!MY.tok)return `<div class="fupd"><span class="muted">出走表・結果は ${esc(META.updated)} のもの。すぐ更新するボタンは、<a href="#settings">設定</a>で合言葉を貼ると使えます</span></div>`;
+  const busy=FUPD.state==="run",c=FUPD.state==="ng"?" ng":FUPD.state==="ok"?" ok":busy?" wt":"";
+  /* 文の行数が変わってもレースのボタンがずれないよう、箱の高さは2行ぶん取っておく（補足は文の中に入れる） */
+  return `<div class="fupd"><span class="st${c}" role="status">${FUPD.msg?esc(FUPD.msg):FUPD.armed?"もう一度押すと更新を始めます（3分ほど）":`出走表・結果は <b>${esc(META.updated)}</b> のもの`}${FUPD.set?`（<a href="#settings">設定タブ</a>の「合言葉の作り方」）`:""}${FUPD.state==="ng"&&FUPD.link?` <a href="${FUPD.link}" target="_blank" rel="noopener">GitHubで見る</a>`:""}</span><button class="btn${FUPD.armed?" fill":""}" data-fupd="1"${busy?" disabled":""}>${busy?"更新中":FUPD.armed?"もう一度押す":"出走表と結果を更新"}</button></div>`}
+function fUpdDraw(){const b=$("#fupd");if(b)b.innerHTML=fUpdHTML()}
+// 押し間違えで動かないよう、2回押して始める（1回目から3秒で元に戻る）
+let fArmT=null;
+function fUpdTap(){if(FUPD.state==="run")return;
+  if(!FUPD.armed){FUPD.armed=true;FUPD.msg="";FUPD.set=false;fUpdDraw();clearTimeout(fArmT);fArmT=setTimeout(()=>{FUPD.armed=false;fUpdDraw()},3000);return}
+  clearTimeout(fArmT);FUPD.armed=false;fUpdStart()}
+// 終わったとき（うまくいかなかったときも）、どこを見ていても気づけるよう画面の下に少し出す
+function fToast(t,ng){let el=$("#ftoast");if(!el){el=document.createElement("div");el.id="ftoast";el.setAttribute("role","status");document.body.appendChild(el)}
+  el.textContent=t;el.className=ng?"ng":"";el.hidden=false;clearTimeout(el._t);el._t=setTimeout(()=>{el.hidden=true},6000)}
+async function fUpdStart(){if(FUPD.state==="run")return;
+  const link=`https://github.com/${META.repo}/actions/workflows/update.yml`;
+  Object.assign(FUPD,{state:"run",msg:"更新を始めています…",t0:Date.now(),link,set:false,lastId:null});fUpdDraw();
+  try{const p=await gh("/actions/workflows/update.yml/runs?event=workflow_dispatch&per_page=1");if(p.ok){const j=await p.json();FUPD.lastId=j.workflow_runs?.[0]?.id??0}}catch(e){} /* 押す前のいちばん新しい run（これより新しいものが今回の分） */
+  try{const r=await gh("/actions/workflows/update.yml/dispatches",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ref:"main"})});
+    if(!r.ok){Object.assign(FUPD,{state:"ng",set:r.status!==401&&r.status<500,msg:"更新できませんでした："+(r.status===403||r.status===404?"合言葉に「更新を動かす許可（Actions）」がありません。合言葉に足してください":r.status===401?"合言葉が違うか、期限が切れています":`GitHubの返事 ${r.status}`)});fUpdDraw();fToast(FUPD.msg,1);return}}
+  catch(e){Object.assign(FUPD,{state:"ng",msg:"更新できませんでした：GitHubにつながりませんでした。電波を確認してください"});fUpdDraw();fToast(FUPD.msg,1);return}
+  FUPD.msg=fRunMsg(0);fUpdDraw();clearTimeout(FUPD.timer);FUPD.timer=setTimeout(fUpdPoll,15000)}
+const fRunMsg=m=>`更新中…（${m?m+"分たちました・":""}いつもは3分ほど。終わると自動で読み直します。今は ${META.updated} のもの）`;
+async function fUpdPoll(){if(FUPD.state!=="run")return;const mins=Math.floor((Date.now()-FUPD.t0)/60000);
+  if(Date.now()-FUPD.t0>40*60000){Object.assign(FUPD,{state:"ng",msg:"40分たっても終わりませんでした。GitHubで様子を見てください"});fUpdDraw();fToast(FUPD.msg,1);return}
+  try{const r=await gh("/actions/workflows/update.yml/runs?event=workflow_dispatch&per_page=5");
+    if(r.ok){const j=await r.json();const run=(j.workflow_runs||[]).find(x=>FUPD.lastId!=null?x.id>FUPD.lastId:new Date(x.created_at).getTime()>=FUPD.t0-10000);
+      if(run&&run.status==="completed"){
+        if(run.conclusion==="success"){FUPD.msg="新しいデータを読み込んでいます…（1分ほどかかることがあります）";fUpdDraw();await fUpdReload();return}
+        Object.assign(FUPD,{state:"ng",msg:"更新に失敗しました。少しあとでもう一度押してください",link:run.html_url||FUPD.link});fUpdDraw();fToast(FUPD.msg,1);return}
+      FUPD.msg=run&&/queued|waiting|pending|requested/.test(run.status)?"順番待ち…（自動の更新が動いているときは、終わってから始まります）":fRunMsg(mins)}
+    else if(r.status===401){Object.assign(FUPD,{state:"ng",msg:"進み具合を見られません：合言葉が違うか、期限が切れています。更新は動いているかもしれないので、5分ほどしたらページを開き直してください"});fUpdDraw();fToast("更新の進み具合を見られませんでした",1);return}
+    else if(r.status===403||r.status===404)FUPD.msg="更新中…（進み具合は見られません。5分ほどしたらページを開き直してください）"}catch(e){}
+  fUpdDraw();FUPD.timer=setTimeout(fUpdPoll,15000)}
+// 終わったら meta.json を読み直す。ページに出るまで少しかかることがあるので、更新時刻が変わるまで30秒おきに3回まで待つ
+async function fUpdReload(){const old=META.updated,prevDays=META.days; /* st.day は前の並びの番号（META が変わるのはここだけ） */
+  for(let i=0;i<4;i++){try{const m=await getJSON("data/meta.json");if(m.updated!==old||i===3){META=m;break}}catch(e){}if(i<3)await new Promise(r=>setTimeout(r,30000))}
+  /* 待っている間に日付・競輪場・レースを替えていてもよいよう、ここで見ているものを覚える（番号ではなく日付・場の名前・レース番号で） */
+  const curDay=prevDays[st.day]??null;
+  const DV=DAYS[curDay]?.venues?.[st.venue],curV=DV?.venue,curNo=DV?.races?.[st.race]?.no;
+  for(const k in DAYS)delete DAYS[k];for(const k in GDATA)delete GDATA[k];RECENT=null;
+  const di=META.days.indexOf(curDay);st.day=di>=0?di:0; /* 日付が変わっていても、見ていた日を開く */
+  if(!st.grade&&curV){try{const D=await loadDay(st.day),vi=D.venues.findIndex(v=>v.venue===curV);if(vi>=0){st.venue=vi;const ri=D.venues[vi].races.findIndex(r=>r.no===curNo);st.race=ri>=0?ri:0}else{st.venue=0;st.race=0}}catch(e){}}
+  st.manual=null;
+  $("#upd").textContent=`${META.updated} 更新・${META.count.toLocaleString()}レース`;
+  Object.assign(FUPD,{state:"ok",msg:META.updated!==old?`更新しました（${META.updated} のもの）`:"更新は終わりました。ページに出るまでもう少しかかるようです。少し待ってから開き直してください"});fToast(META.updated!==old?"出走表と結果を更新しました":"更新は終わりました（ページに出るまでもう少しかかるようです）");
+  const y=scrollY;await showToday();scrollTo(0,y)}
+document.addEventListener("click",e=>{if(e.target.closest("[data-fupd]"))fUpdTap()});
 const gRec=(id,dk,nk)=>myGet("kaisai",id,`${dk}:${nk}`)||{};
 function gPrev(G,dk,nk){ // 前の日（さかのぼって）→ 事前評価 → 前の開催（F1を含む）
   const n=dk==="pre"?0:+dk.slice(1);for(let i=n-1;i>=0;i--){const k=i===0?"pre":"d"+i,v=gRec(G.id,k,nk);if(v.g)return {g:v.g,n:v.n||"",from:i===0?"事前評価":G.days[i-1].label}}
