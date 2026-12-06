@@ -109,9 +109,47 @@ def item_from_race(ds, refs, r: "kd.Race", venue: str) -> dict:
                      url=r.url.replace("?pageType=result", ""), lines=r.lines, riders=riders, exclude_id=r.race_id)
 
 
-def build_day(ds: list[dict], d: date, log=print) -> dict:
+def meet_index(races_raw: dict | None) -> dict:
+    """結果の出たレースを開催ごとにまとめる（レースIDの先頭10桁＝場コード＋初日の日付、11〜12桁目＝何日目）"""
+    idx = defaultdict(list)
+    for rid, r in (races_raw or {}).items():
+        if len(rid) >= 12 and rid[10:12].isdigit():
+            idx[rid[:10]].append(r)
+    return idx
+
+
+def time_marks(item: dict, rid: str, idx: dict) -> dict:
+    """出走表の選手ごとの着とタイム（上がりタイム）。{車番: {l: 当日/前日/初日/N日目, r: 着, t: タイム, now: 1}}
+    このレースの結果が出ていれば「当日」、まだなら同じ開催の前の日（前日に走っていなければさかのぼる）"""
+    if len(rid) < 12 or not rid[10:12].isdigit():
+        return {}
+    day = int(rid[10:12])
+    nm = lambda s: "".join(str(s or "").split())
+    races = sorted(idx.get(rid[:10], []), key=lambda r: r["race_id"][10:12], reverse=True)
+    out = {}
+    for x in item["riders"]:
+        for r in races:
+            d = int(r["race_id"][10:12])
+            if d > day or (d == day and r["race_id"] != rid):
+                continue
+            y = next((y for y in r["riders"] if an.rider_key(y) == x.get("key") or nm(y.get("name")) == nm(x.get("name"))), None)
+            if not y:
+                continue
+            ag = str(y.get("agari") or "").strip()
+            rk = str(y.get("rank_text") or (y.get("rank") or "")).strip()
+            if not ag and not rk:
+                continue
+            now = d == day
+            out[str(x["car"])] = dict(l="当日" if now else "前日" if d == day - 1 else "初日" if d == 1 else f"{d}日目",
+                                      r=rk, t=ag, now=1 if now else 0)
+            break
+    return out
+
+
+def build_day(ds: list[dict], d: date, log=print, races_raw: dict | None = None) -> dict:
     venues = []
     refs: dict = {}
+    idx = meet_index(races_raw)
     for md in kd.list_day(d, "racecard"):
         if md.grade != "F1":
             continue
@@ -134,6 +172,7 @@ def build_day(ds: list[dict], d: date, log=print) -> dict:
                 continue
             item = item_from_race(ds, refs, r, md.venue)
             item["rid"], item["slug"] = rid, md.venue_slug
+            item["tm"] = time_marks(item, rid, idx)  # 前日（当日）の着・タイム
             races.append(item)
         if races:
             venues.append(dict(venue=md.venue, bank=an.bank_of(md.venue), races=races))
@@ -230,7 +269,7 @@ def build_site(ds: list[dict], days: list[date], out: Path = ROOT / "site", log=
     names = []
     for d in days:
         log(f"{d} の出走表を分析中…")
-        dump(out / "data" / f"day-{d.isoformat()}.json", build_day(ds, d, log))
+        dump(out / "data" / f"day-{d.isoformat()}.json", build_day(ds, d, log, races_raw))
         names.append(d.isoformat())
     log("傾向・選手を集計中…")
     dump(out / "data" / "trend.json", trend_rows(ds))
