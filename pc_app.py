@@ -57,6 +57,7 @@ def prepare():
     except Exception:
         pass
     STATE["ds"] = ds
+    STATE["raw"] = {r["race_id"]: r for r in raw}  # 出走表の前日（当日）タイム用
     f1 = [d for d in ds if an.race_kind(d.get("grade")) == "F1"]  # グレード（9車）は競輪場タブの切り替えでだけ使う
     STATE["meta"] = dict(count=len(f1), oldest=min((d["date"] for d in f1), default=None),
                          last=max((d["date"] for d in f1), default=None),
@@ -102,7 +103,7 @@ def day(d):
     try:
         with _lock:
             print(f"{d} の出走表をこのPCで分析しています（1〜3分）…")
-            out = sb.build_day(STATE["ds"], date.fromisoformat(d))
+            out = sb.build_day(STATE["ds"], date.fromisoformat(d), races_raw=STATE.get("raw"))
             sb.dump(f, out)
             print(f"{d} の分析ができました（{len(out['venues'])}場）")
     except Exception as e:
@@ -130,6 +131,7 @@ def api_race():
     refs = {}
     item = sb.item_from_race(STATE["ds"], refs, r, venue)
     item["rid"], item["slug"] = rid, slug
+    item["tm"] = sb.time_marks(item, rid, sb.meet_index(STATE.get("raw")))
     return jsonify(item=item, refs=refs)
 
 
