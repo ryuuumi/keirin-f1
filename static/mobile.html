@@ -236,7 +236,14 @@ mark{background:var(--hot-soft);color:inherit;border-radius:2px}
 .nstat{font-size:.72rem;font-weight:700;margin-left:auto;color:var(--muted);min-width:10em;text-align:right;white-space:nowrap} /* 文の長さが変わっても折り返しが変わらない（画面がずれて押し間違えないように） */
 .nstat.ok{color:var(--accent)}.nstat.wait{color:var(--warn)}.nstat.ng{color:var(--hot)}
 .vlink2{font-size:.76rem;color:var(--muted);overflow-wrap:anywhere}.vlink2 a{font-weight:700;margin-left:4px}
-/* 反省・気づき */
+/* 反省・展開予想の引き出し */
+.hdtabs{display:flex;gap:6px}.hdtabs button{flex:1;padding:8px 2px;border-radius:99px;border:1px solid var(--line);background:var(--panel);font:inherit;font-weight:700;font-size:.8rem;color:var(--ink);cursor:pointer;min-height:40px}
+.hdtabs button.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}.hdtabs small{font-weight:400;color:var(--muted);margin-left:3px}
+.hdm{border:1px solid var(--line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;font-size:.88rem}
+.hdm.pin{border:2px solid var(--me);background:color-mix(in srgb,var(--me) 9%,var(--panel))}.pinlab{font-size:.74rem;font-weight:700;color:var(--me)}
+.hdm.hdform{border-color:var(--accent)}.hdm.hdform.pin{border-color:var(--me)}.hdmsg{min-height:1.4em;margin:0}#hdfmsg{min-height:1.2em}.btn.hdadd{min-height:44px}.hdwip{display:block;font-style:normal;font-size:.62rem;color:var(--warn)}.hdflab{font-size:.78rem;font-weight:700;color:var(--accent)}
+textarea.ed.hdta{min-height:16em;line-height:1.7}
+.hdmeta{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.hdmeta .btn.sm{min-height:36px}.hdmeta>.muted{flex-basis:100%}.btn.sm.me{color:var(--me);border-color:var(--me)}
 .pick{display:flex;gap:5px;flex-wrap:wrap}
 .pick button{display:flex;gap:2px;align-items:center;padding:6px 8px;border:2px solid var(--line);border-radius:8px;background:var(--panel);cursor:pointer}
 .pick button.on{border-color:var(--hot);background:var(--hot-soft)}
@@ -500,7 +507,7 @@ const gradeHTML=g=>g?`<span class="grade">${g}</span>`:`<span class="grade off">
   ファイルの形：{v:1, col:{集まりの名前:{ID:{…, _t:書いた時刻, _del:消したしるし}}}}
   同じIDは _t が新しいほうを採る。保存の直前に最新を読み直して合わせるので、PCとスマホで書いても消えない */
 // riders/venues＝S評価・まとめ（小さい）、rnotes/vnotes＝短評（たまっていく）。分けておくと、S評価を押すたびに短評全部を読み書きしなくて済む
-const MY_FILES=["riders","venues","rnotes","vnotes","hansei","kizuki","kaisai","rmemo"];
+const MY_FILES=["riders","venues","rnotes","vnotes","hansei","kizuki","kaisai","rmemo","hikidashi"];
 const MY={tok:store.get("tok",""),exp:store.get("exp",""),cache:{},data:{},pending:store.get("pending",[]),state:"",msg:"",busy:false,timer:null,lastOk:store.get("lastOk","")};
 if(!Array.isArray(MY.pending))MY.pending=[];
 MY.pending.forEach((o,i)=>{if(o&&!o.k)o.k="old"+i});
@@ -583,15 +590,16 @@ async function flush(){
 async function loadMy(){
   for(const f of MY_FILES){const c=store.get("cache:"+f,null);MY.cache[f]=c?normDoc(c):emptyDoc()}
   rebuildMy();
+  let all=true; // 全部のファイルを最新で読めたか（前の気づきを移すのは、そのときだけ）
   for(const f of MY_FILES){
     try{
       if(MY.tok){const {doc}=await myRead(f);MY.cache[f]=doc}
       else{const r=await fetch(`https://raw.githubusercontent.com/${META.repo}/main/my/${f}.json?t=${Date.now()}`,{cache:"no-store"});
-        if(r.ok)MY.cache[f]=normDoc(await r.json());else if(r.status===404)MY.cache[f]=emptyDoc();else continue}
+        if(r.ok)MY.cache[f]=normDoc(await r.json());else if(r.status===404)MY.cache[f]=emptyDoc();else{all=false;continue}}
       store.set("cache:"+f,MY.cache[f]);
-    }catch(e){if(e.auth){MY.state="auth";MY.msg=e.message}}
+    }catch(e){all=false;if(e.auth){MY.state="auth";MY.msg=e.message}}
   }
-  rebuildMy();showSync();if(MY.pending.length)schedule(500)}
+  rebuildMy();if(all&&kzMigrate()&&location.hash==="#hansei"&&HT.view==="k")showKizuki();showSync();if(MY.pending.length)schedule(500)}
 function showSync(){
   const b=$("#sync");if(!b)return;const n=MY.pending.length;let cls="",t="";
   if(!MY.tok)t="見るだけ ・ 保存するには押して設定へ";
@@ -709,13 +717,13 @@ document.addEventListener("click",e=>{
   const op=e.target.closest("#race-notes [data-open-rider]");
   if(op&&RACE_CTX){const r=RACE_CTX.R.riders.find(x=>String(x.car)===op.dataset.car);if(r)openRider(r.key,{...r,ctx:raceCtx(RACE_CTX.D,RACE_CTX.V,RACE_CTX.R),cond:f1Cond(RACE_CTX.V,RACE_CTX.R,r)})}});
 
-/* ---------- 反省・気づき ----------
+/* ---------- 反省・展開予想の引き出し ----------
   反省：my/rmemo.json の col.m  ID＝"m-"+opKey()  1件＝1つの反省（同じレースに何件でも書ける）
     {kind:"G12"|"G3"|"F1", d:日付, venue, bank, no, cat, rtype:並び, rid, rk:"日付|場|R"（自由に書いたレースは "日付|free|書いた名前"）, free:自由記述のレース名,
      type:"買い目"|"展開"|"選手心理", tags:[買ったラインの札（レース画面で選んだときだけ）], line:[[車番]], text, c}
     （前に「メモ」タブで書いたものも同じ形なので、そのまま反省として出る）
   前の形の反省：my/hansei.json の col.h  ID＝レースID（type＝並び、sort＝種類）。出す・直す・消すだけで、新しくは書かない。的中・金額は出さない
-  気づき：my/kizuki.json の col.k  {d,sc:[{k:"venue"|"bank"|"cat"|"type"|"tag",v}],text,c}  sc が空＝全体 */
+  前の気づき：my/kizuki.json の col.k  {d,sc:[{k:"venue"|"bank"|"cat"|"type"|"tag",v}],text,c}  sc が空＝全体。いまは展開予想の引き出しへ移すだけ（下） */
 const ALL_TAGS=["番手自力","同県","地元","番手後輩","番手点数勝負","単騎"];
 const MM_KINDS=[["G12","GⅠ・GⅡ"],["G3","GⅢ"],["F1","FⅠ"]],MM_TYPES=["買い目","展開","選手心理"];
 const mmKindOf=g=>{g=String(g||"").toUpperCase();return g==="F1"?"F1":g==="G3"?"G3":g.startsWith("G")?"G12":""};
@@ -759,20 +767,28 @@ document.addEventListener("click",e=>{
     if(hsPutText(src,id,t,DRAFT["emt-"+id]||ent.type)){hsDropEdit(id);HS_EDIT=null;hsRedraw()}return}
   if(a==="del"){if(b.dataset.armed){if(hsDel(src,id)){if(HS_EDIT===key)HS_EDIT=null;hsRedraw()}return}
     b.dataset.armed="1";b.textContent="もう一度押すと消えます";clearTimeout(armTimer);armTimer=setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent="消す"}},3000)}});
-// 気づきが、このレースに当てはまるか（選んだ範囲すべてに当てはまるとき）
-// 同じ種類の範囲（場が2つなど）はどれか1つに当てはまればよく、種類どうしは全部に当てはまる必要がある
+/* 展開予想の引き出し：my/hikidashi.json
+   col.m  ID＝"h-"+opKey()（前の気づきから移したものは "kz-"+気づきのID）  {tab:"base"|"f7"|"f9", text, d:書いた日, u:直した日, c:書いた時刻}
+   col.pin ID＝タブ  {id:いちばん上に固定するメモのID}（タブごとに1つだけ）
+   前の「レース結果からの気づき」（my/kizuki.json の col.k）は、開いたときに「基本の買い方」のメモへ移して、気づきのほうは消す */
+const HD_TABS=[["base","基本の買い方"],["f7","7車立て"],["f9","9車立て"]];
+const hdTabLabel=t=>(HD_TABS.find(x=>x[0]===t)||["",""])[1];
 const kzAll=()=>Object.entries(MY.data.kizuki?.col?.k||{}).filter(([,r])=>!r._del).map(([id,r])=>({...r,id})).sort(noteSort);
+const SC_ORDER=["venue","bank","cat","type","tag"];
 const scLabel=s=>s.k==="tag"?"札："+s.v:s.v;
-function kzMatchRace(k,V,R){const tags=new Set((R.lines||[]).flatMap((_,i)=>lineTagList(R,i).map(t=>t[0])));
-  const val={venue:V.venue,bank:V.bank,cat:catGroup(R.category||R.cat),type:typeGroup(R.type)};
-  const by={};for(const s of k.sc||[])(by[s.k]=by[s.k]||[]).push(s.v);
-  return Object.entries(by).every(([kk,vs])=>kk==="tag"?vs.some(v=>tags.has(v)):vs.includes(val[kk]))}
-// 競輪場の画面に出す気づき：場か周長の範囲があり、場・周長の条件がその場に合うもの
-function kzMatchVenue(k,v,bank){const by={};for(const s of k.sc||[])(by[s.k]=by[s.k]||[]).push(s.v);
-  if(!by.venue&&!by.bank)return false;return (!by.venue||by.venue.includes(v))&&(!by.bank||by.bank.includes(bank))}
-const SC_ORDER=["venue","bank","cat","type","tag"];let KZ_EDIT=null;
-function kzEntry(k,tools){const ed=tools&&KZ_EDIT===k.id,sc=[...(k.sc||[])].sort((a,b)=>SC_ORDER.indexOf(a.k)-SC_ORDER.indexOf(b.k));
-  return `<div class="ne kz${ed?" kzon":""}"><div class="nd">${ed?`<b class="kzmark">直している最中 ↑</b> `:""}${md(k.d)} ・ <b>${sc.length?sc.map(s=>esc(scLabel(s))).join("・"):"全体"}</b></div><div>${esc(k.text)}</div>${tools&&MY.tok?`<div class="nacts"><button class="btn sm" data-kedit="${esc(k.id)}">直す</button><button class="btn sm" data-kdel="${esc(k.id)}">消す</button></div>`:""}</div>`}
+// 気づき1件を、引き出しのメモの形に（範囲があれば1行目に【】で残す）
+function kzToHd(k){const sc=[...(k.sc||[])].sort((a,b)=>SC_ORDER.indexOf(a.k)-SC_ORDER.indexOf(b.k));
+  return {tab:"base",text:(sc.length?`【${sc.map(scLabel).join("・")}】\n`:"")+(k.text||""),d:k.d||ymd(new Date()),c:k.c||0,from:"気づき"}}
+// 移す（合言葉があるときだけ。同じIDで書くので、PCとスマホの両方で動いても2つにはならない）
+function kzMigrate(){if(!MY.tok)return 0;let n=0;
+  for(const k of kzAll()){const id="kz-"+k.id;if(!myRec("hikidashi","m",id))pendAdd({k:opKey(),f:"hikidashi",c:"m",id,r:{...kzToHd(k),_t:k._t||1}});myDel("kizuki","k",k.id);n++}
+  return n}
+// タブのメモ（新しく書いた順）。まだ移していない気づきも、見るだけの端末のために「基本の買い方」に混ぜて出す
+function hdList(tab){
+  const a=myList("hikidashi","m").filter(([,r])=>(r.tab||"base")===tab).map(([id,r])=>({...r,id}));
+  if(tab==="base")for(const k of kzAll())if(!myRec("hikidashi","m","kz-"+k.id))a.push({...kzToHd(k),id:"kz-"+k.id,virt:true});
+  return a.sort((x,y)=>(y.c||0)-(x.c||0)||String(y.d).localeCompare(String(x.d)))}
+const hdPinId=tab=>{const p=myGet("hikidashi","pin",tab);return p&&p.id&&myGet("hikidashi","m",p.id)?p.id:null};
 const raceId=(D,V,R)=>String(R.rid||`${D.date}-${V.venue}-${R.no}`);
 
 /* レース画面の「このレースの反省」（F1のレース画面と、グレードの出走表の下） */
@@ -787,7 +803,6 @@ function raceHsHTML(){
   const simT=s.sim??curTags,cg=catGroup(R.category||R.cat),tg=typeGroup(R.type);
   const all=hsAll(),isMine=e=>e.kind===kind&&(e.rk===rk||(e.rid&&String(e.rid)===id)),mine=all.filter(isMine);
   const sim=all.filter(e=>!isMine(e)&&e.kind===kind&&catGroup(e.cat)===cg&&typeGroup(e.rtype)===tg).map(v=>({v,m:(v.tags||[]).filter(t=>simT.includes(t)).length})).filter(x=>!simT.length||x.m).sort((a,b)=>b.m-a.m||noteSort(a.v,b.v));
-  const kz=kzAll().filter(k=>kzMatchRace(k,V,R));
   let h=`<div class="card" id="race-hs"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h2>このレースの反省${mine.length?`（${mine.length}件）`:""}</h2><span class="nstat"></span>${MY.tok&&!s.open?`<button class="btn sm add" data-hact="open">反省を足す</button>`:""}</div>`;
   h+=mine.map(e=>hsEntry(e)).join("")||(s.open?"":`<div class="muted">まだ反省がありません</div>`);
   if(s.open)h+=`<div class="nbox">
@@ -805,8 +820,7 @@ function raceHsHTML(){
     <div class="vtags">${raceTags.map(t=>`<button class="${simT.includes(t)?"on":""}" data-hsim="${esc(t)}">${esc(t)}</button>`).join("")}</div>`:""}
     <div class="muted">${esc(cg)} × ${esc(tg)}${simT.length?" × 札（"+simT.map(esc).join("・")+"）":""}：${sim.length}件${simT.length?"（札の一致が多い順）":"（新しい順）"}</div>
     ${sim.slice(0,3).map(x=>hsEntry(x.v,{showRace:"plain",match:x.m})).join("")||`<div class="muted">似たレースの反省はまだありません</div>`}
-    ${sim.length>3?`<div class="muted">ほか${sim.length-3}件（<a href="#hansei">反省タブ</a>の「たまった反省」で探せます）</div>`:""}
-    <h3 style="margin-top:6px">このレースに当てはまる気づき</h3>${kz.map(k=>kzEntry(k)).join("")||`<div class="muted">当てはまる気づきはまだありません</div>`}</div>`;
+    ${sim.length>3?`<div class="muted">ほか${sim.length-3}件（<a href="#hansei">反省タブ</a>の「たまった反省」で探せます）</div>`:""}</div>`;
   return h}
 function drawRaceHs(){const b=$("#race-hs");if(b){b.outerHTML=raceHsHTML();showSync()}}
 // 札が変わったとき（点数勝負のチェックなど）：レース画面を作り直す（書きかけは DRAFT に残っている）
@@ -827,55 +841,74 @@ document.addEventListener("click",e=>{
       type:s.type,tags:[...new Set(s.buys.flatMap(i=>lineTagList(R,i).map(t=>t[0])))],line:s.buys.map(i=>R.lines[i]),text,c:Date.now()};
     if(myPut("rmemo","m","m-"+opKey(),rec)){delete DRAFT["ht-"+id];s.open=false;s.buys=[];s.sim=null;HS_MSG="足しました";drawRaceHs();setTimeout(()=>{HS_MSG="";const k=$("#race-hs .hsok");if(k)k.remove()},3000)}}});
 
-/* ---------- 反省タブ（反省／気づき） ---------- */
-const HT={view:"n",q:""}; // view：n＝反省、k＝気づき。q：気づきを探す言葉
-let KZ_SC=[];
-// 気づきを直している最中：KZ_EDIT＝その気づきのID。直す前の書きかけ（範囲・文）は KZ_HOLD に取っておき、終わったら戻す
-let KZ_HOLD=null; // KZ_EDIT は kzEntry の上で宣言
-function kzEndEdit(){if(KZ_HOLD){KZ_SC=KZ_HOLD.sc;if(KZ_HOLD.t==null)delete DRAFT.kzt;else DRAFT.kzt=KZ_HOLD.t;if(KZ_HOLD.v==null)delete DRAFT.kzv;else DRAFT.kzv=KZ_HOLD.v}else{KZ_SC=[];delete DRAFT.kzt}KZ_EDIT=null;KZ_HOLD=null}
-const hsSeg=()=>`<div class="seg" role="group" aria-label="反省・気づき">${[["n","反省"],["k","気づき"]].map(([k,l])=>`<button type="button" data-hview="${k}" class="${HT.view===k?"on":""}" aria-pressed="${HT.view===k}">${l}</button>`).join("")}</div>`;
-// 反省タブを描く（気づきは待たずにすぐ描く。反省はレース一覧を読むので少し待つ）
+/* ---------- 反省タブ（反省／展開予想の引き出し） ---------- */
+const HT={view:store.get("htview","n")==="k"?"k":"n",q:""}; // view：n＝反省、k＝展開予想の引き出し。q：引き出しのメモを探す言葉
+const HD={tab:store.get("hdtab","base"),edit:null,editBy:{},msg:"",msgT:null}; // tab：開いているタブ（覚えておく）。edit：直しているメモのID か "new"。editBy：ほかのタブで開いたままの書く欄
+if(!HD_TABS.some(x=>x[0]===HD.tab))HD.tab="base";
+const hsSeg=()=>`<div class="seg" role="group" aria-label="反省・展開予想の引き出し">${[["n","反省"],["k","展開予想の引き出し"]].map(([k,l])=>`<button type="button" data-hview="${k}" class="${HT.view===k?"on":""}" aria-pressed="${HT.view===k}">${l}</button>`).join("")}</div>`;
+// 反省タブを描く（引き出しは待たずにすぐ描く。反省はレース一覧を読むので少し待つ）
 function showHansei(){if(HT.view==="k"){showKizuki();return Promise.resolve()}return showHsNotes()}
+const hdFirst=t=>{const s=String(t||"").split("\n").find(x=>x.trim())||"";return s.length>18?s.slice(0,18)+"…":s};
+const hdMsg=t=>fToast(t); // 画面の下に重ねて出す（一文が出たり消えたりしても、ボタンの場所がずれないように）
+// 書く欄（新しいメモ・直すメモ共通）
+function hdForm(id,text,pin){const nw=id==="new",k=nw?"hdn-"+HD.tab:"hde-"+id;
+  return `<div class="hdm hdform${pin?" pin":""}">${pin?`<div class="pinlab">📌 いちばん上に固定</div>`:""}<div class="hdflab">${nw?`${esc(hdTabLabel(HD.tab))}に新しいメモ`:pin?"固定しているメモを直しています":"メモを直しています"}</div>
+    <textarea class="ed hdta" data-keep="${esc(k)}" maxlength="3000" aria-label="メモ" placeholder="例：単騎が2人いるとき&#10;・単騎は前受けしやすい&#10;・番手の競りに注意">${esc(dv(k,text))}</textarea>
+    <div class="muted">「・」で始まる行で改行すると、次の行にも「・」が付きます（「・」だけの行で改行すると箇条書きが終わります）</div>
+    <div class="edrow"><button class="btn" data-hd="dot">・を付ける</button><button class="btn fill" data-hd="save" style="margin-left:auto">保存</button><button class="btn" data-hd="cancel">やめる</button></div><div class="msg" id="hdfmsg" role="status"></div></div>`}
+function hdEntry(e,pin){const ro=!MY.tok||e.virt;
+  if(HD.edit===e.id&&!ro)return hdForm(e.id,e.text,pin);
+  return `<div class="hdm${pin?" pin":""}">${pin?`<div class="pinlab">📌 いちばん上に固定</div>`:""}<div class="mmtext">${esc(e.text)}</div>
+    <div class="hdmeta"><span class="muted">${md(e.d)}${e.u&&e.u!==e.d?` 書いた・${md(e.u)} 直した`:""}${e.from?"（前の気づきから）":""}</span>
+    ${ro?"":`<button class="btn sm" data-hd="edit" data-id="${esc(e.id)}" style="margin-left:auto">直す</button><button class="btn sm me" data-hd="${pin?"unpin":"pin"}" data-id="${esc(e.id)}">${pin?"固定を外す":"固定する"}</button><button class="btn sm" data-hd="del" data-id="${esc(e.id)}">消す</button>`}</div></div>`}
 function showKizuki(){
-  const ro=!MY.tok;
-  const venues=[...new Set([...(TREND?.venues||[]),...Object.values(DAYS).flatMap(D=>D.venues.map(v=>v.venue))])];
-  const cands=[...["333m","400m","500m"].map(v=>({k:"bank",v})),...["予選","初日特選","準決勝","決勝","負け戦"].map(v=>({k:"cat",v})),...TYPE_G.filter(v=>v!=="三分戦コマ切れ"&&v!=="四分戦").map(v=>({k:"type",v})),...ALL_TAGS.map(v=>({k:"tag",v}))];
-  const has=s=>KZ_SC.some(x=>x.k===s.k&&x.v===s.v);
-  const kz=kzAll().filter(k=>!HT.q||(k.text+(k.sc||[]).map(scLabel).join("")).includes(HT.q));
-  const h=`<div class="card" id="kz-card"><div style="display:flex;align-items:center;gap:8px"><h2>レース結果からの気づき</h2><span class="nstat"></span></div>
-    ${ro?`<div class="muted">書くには <a href="#settings">設定</a> で合言葉を貼ってください</div>`:`<div class="nbox" id="kz-form">
-      ${KZ_EDIT?`<div class="kzediting"><b>${md(myGet("kizuki","k",KZ_EDIT)?.d)}の気づきを直しています</b>（範囲も文も変えられます。日付は最初に書いた日のまま）</div>`:""}
-      <label>当てはまる範囲（いくつでも。選ばなければ「全体」）</label>
-      ${[["bank","周長"],["cat","種別"],["type","並び"],["tag","札"]].map(([kk,lab])=>`<div class="scrow"><span class="sclab">${lab}</span><div class="vtags">${cands.filter(s=>s.k===kk).map(s=>`<button class="${has(s)?"on":""}" data-ksc="${esc(s.k)}|${esc(s.v)}">${esc(s.v)}</button>`).join("")}</div></div>`).join("")}
-      <div class="edrow"><label for="kzv" style="margin:0">場</label><input id="kzv" list="kzvl" data-keep="kzv" value="${esc(dv("kzv"))}" placeholder="例：平塚" style="width:9em"><datalist id="kzvl">${venues.map(v=>`<option value="${esc(v)}">`).join("")}</datalist><button class="btn sm" data-kact="addv">場を足す</button></div>
-      ${KZ_SC.filter(s=>s.k==="venue").length?`<div class="vtags">${KZ_SC.filter(s=>s.k==="venue").map(s=>`<button class="on" data-ksc="venue|${esc(s.v)}">${esc(s.v)} ×</button>`).join("")}</div>`:""}
-      <textarea class="ed" id="kzt" data-keep="kzt" maxlength="1000" placeholder="例：準決勝の三分戦は、Sを取ったラインの番手が1着になりやすい">${esc(dv("kzt"))}</textarea>
-      <div class="pub">公開の場所に保存されます</div>
-      <div class="edrow"><button class="btn fill" data-kact="save">${KZ_EDIT?"直した内容を保存":"気づきを保存"}</button>${KZ_EDIT?`<button class="btn" data-kact="cancel">やめる</button>`:""}<span class="msg" id="kzmsg" role="status"></span></div></div>`}
-    <input type="search" id="kzq" placeholder="気づきを言葉で探す" value="${esc(HT.q)}" autocomplete="off" aria-label="気づきを探す">
-    <div id="kzlist">${kz.map(k=>kzEntry(k,true)).join("")||`<div class="muted">${HT.q?"見つかりません":"まだ気づきがありません"}</div>`}</div>
-    <div class="muted">選んだ範囲の<b>すべて</b>に当てはまるレースの画面に出ます（例：「準決勝」と「三分戦」なら、準決勝の三分戦にだけ）。場や周長の気づきは競輪場の画面にも出ます。</div></div>`;
+  const ro=!MY.tok,tab=HD.tab,all=hdList(tab),pid=hdPinId(tab),q=HT.q;
+  const hit=e=>!q||e.text.includes(q);
+  const pin=all.find(e=>e.id===pid),rest=all.filter(e=>e.id!==pid&&hit(e));
+  const h=`<div class="card" id="hd-card"><div style="display:flex;align-items:center;gap:8px"><h2>展開予想の引き出し</h2><span class="nstat"></span></div>
+    <div class="hdtabs" role="group" aria-label="引き出しのタブ">${HD_TABS.map(([k,l])=>`<button type="button" data-hdtab="${k}" class="${tab===k?"on":""}" aria-pressed="${tab===k}">${l}<small>${hdList(k).length}</small>${tab!==k&&HD.editBy[k]?`<em class="hdwip">書きかけ</em>`:""}</button>`).join("")}</div>
+    ${pin?hdEntry(pin,true):""}
+    ${HD.edit==="new"&&!ro?hdForm("new",""):""}
+    ${rest.map(e=>hdEntry(e)).join("")||(all.length&&q?`<div class="muted">「${esc(q)}」の入ったメモは見つかりません</div>`:pin||HD.edit==="new"?"":`<div class="muted">まだメモがありません</div>`)}
+    ${ro?`<div class="muted">書くには <a href="#settings">設定</a> で合言葉を貼ってください</div>`:HD.edit==="new"?"":`<button class="btn fill hdadd" data-hd="new">＋ ${esc(hdTabLabel(tab))}にメモを足す</button>`}
+    ${all.length>1||q?`<input type="search" id="kzq" placeholder="メモを言葉で探す（このタブの中）" value="${esc(q)}" autocomplete="off" aria-label="メモを探す">`:""}
+    <div class="pub">公開の場所に保存されます</div></div>`;
   $("#hs-body").innerHTML=hsSeg()+h;showSync();
-  const q=$("#kzq");const sq=()=>{HT.q=q.value.trim();const p=q.selectionStart;showKizuki();const n=$("#kzq");n.focus();n.setSelectionRange(p,p)};
-  q.addEventListener("input",e=>{if(!e.isComposing)sq()});q.addEventListener("compositionend",sq);
+  const qi=$("#kzq");if(qi){const sq=()=>{HT.q=qi.value.trim();const p=qi.selectionStart;showKizuki();const n=$("#kzq");if(n){n.focus();n.setSelectionRange(p,p)}};
+    qi.addEventListener("input",e=>{if(!e.isComposing)sq()});qi.addEventListener("compositionend",sq)}
 }
-// 気づきのボタン（反省タブの中）
+const hdEndEdit=()=>{if(HD.edit==="new")delete DRAFT["hdn-"+HD.tab];else if(HD.edit)delete DRAFT["hde-"+HD.edit];HD.edit=null};
+// 箇条書き：「・」で始まる行で改行したら次の行にも「・」
+document.addEventListener("keydown",e=>{const ta=e.target;if(e.key!=="Enter"||e.isComposing||e.keyCode===229||e.shiftKey||!ta.classList?.contains("hdta"))return;
+  const v=ta.value,p=ta.selectionStart;if(p!==ta.selectionEnd)return;const ls=v.lastIndexOf("\n",p-1)+1,line=v.slice(ls,p);
+  if(!/^・/.test(line))return;e.preventDefault();
+  if(line.trim()==="・"&&v.slice(p,(v.indexOf("\n",p)+1||v.length+1)-1).trim()===""){ta.setRangeText("",ls,p,"end")} // 「・」だけの行：箇条書きを終える
+  else ta.setRangeText("\n・",p,p,"end");
+  ta.dispatchEvent(new Event("input",{bubbles:true}))});
+// 引き出しのボタン（反省タブの中）
 document.addEventListener("click",e=>{
   if(!e.target.closest("#hs-body"))return;
   const b=e.target.closest("button");if(!b)return;const d=b.dataset;
-  if(d.hview){HT.view=d.hview;HS_EDIT=null;showHansei();return}
-  if(d.ksc){const [k,...r]=d.ksc.split("|"),v=r.join("|"),i=KZ_SC.findIndex(x=>x.k===k&&x.v===v);i<0?KZ_SC.push({k,v}):KZ_SC.splice(i,1);showKizuki();return}
-  if(d.kact==="addv"){const v=$("#kzv").value.trim();delete DRAFT.kzv;if(v&&!KZ_SC.some(x=>x.k==="venue"&&x.v===v))KZ_SC.push({k:"venue",v});showKizuki();return}
-  if(d.kedit){const k=myGet("kizuki","k",d.kedit);if(!k)return;
-    if(!KZ_EDIT)KZ_HOLD={sc:KZ_SC,t:DRAFT.kzt,v:DRAFT.kzv};KZ_EDIT=d.kedit;KZ_SC=(k.sc||[]).map(x=>({...x}));DRAFT.kzt=k.text||"";
-    showKizuki();const f=$("#kz-form");if(f)f.scrollIntoView({block:"start"}); /* すぐ動かす（ゆっくり動くと、動いている最中に別のボタンを押してしまう） */const ta=$("#kzt");if(ta)ta.focus({preventScroll:true});return}
-  if(d.kact==="cancel"){kzEndEdit();showKizuki();return}
-  if(d.kact==="save"){const t=(DRAFT["kzt"]??$("#kzt").value).trim(),m=$("#kzmsg");if(!t){m.textContent=KZ_EDIT?"空にはできません。消すときは「消す」を押してください":"気づきを入力してください";m.classList.add("ng");return}
-    if(KZ_EDIT){const k=myGet("kizuki","k",KZ_EDIT);
-      if(!k){kzEndEdit();showKizuki();const mm=$("#kzmsg");if(mm){mm.textContent="この気づきは消されていたので、直せませんでした";mm.classList.add("ng")}return}
-      if(myPut("kizuki","k",KZ_EDIT,{...plain(k),sc:KZ_SC.map(x=>({...x})),text:t})){kzEndEdit();showKizuki();const mm=$("#kzmsg");if(mm)mm.textContent="直しました"}return}
-    if(myPut("kizuki","k","k-"+opKey(),{d:ymd(new Date()),sc:KZ_SC.map(x=>({...x})),text:t,c:Date.now()})){delete DRAFT.kzt;KZ_SC=[];showKizuki();const mm=$("#kzmsg");if(mm)mm.textContent="保存しました"}return}
-  if(d.kdel){if(b.dataset.armed){if(myDel("kizuki","k",d.kdel)){if(KZ_EDIT===d.kdel)kzEndEdit();showKizuki()}return}b.dataset.armed="1";b.textContent="もう一度押すと消えます";clearTimeout(armTimer);armTimer=setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent="消す"}},3000);return}
+  if(d.hview){HT.view=d.hview;store.set("htview",HT.view);HS_EDIT=null;showHansei();return}
+  if(d.hdtab){if(HD.tab!==d.hdtab){HD.editBy[HD.tab]=HD.edit;HD.tab=d.hdtab;store.set("hdtab",HD.tab);HD.edit=HD.editBy[HD.tab]||null;delete HD.editBy[HD.tab];
+    if(HD.edit&&HD.edit!=="new"&&!myGet("hikidashi","m",HD.edit))HD.edit=null;HT.q="";HD.msg=""}showKizuki();return}
+  const a=d.hd;if(!a)return;
+  if(a==="new"){HD.edit="new";showKizuki();const ta=$("#hd-card .hdta");if(ta){ta.focus({preventScroll:true});ta.scrollIntoView({block:"center"})}return}
+  if(a==="edit"){if(HD.edit&&HD.edit!=="new")delete DRAFT["hde-"+HD.edit];HD.edit=d.id;showKizuki();const ta=$("#hd-card .hdta");if(ta){ta.focus({preventScroll:true});ta.scrollIntoView({block:"center"})}return}
+  if(a==="cancel"){hdEndEdit();showKizuki();return}
+  if(a==="dot"){const ta=b.closest(".hdform")?.querySelector(".hdta");if(!ta)return;const v=ta.value,p=ta.selectionStart??v.length,ls=v.lastIndexOf("\n",p-1)+1;
+    if(v.slice(ls,ls+1)!=="・"){ta.setRangeText("・",ls,ls,"preserve");ta.setSelectionRange(p+1,p+1)}ta.focus();ta.dispatchEvent(new Event("input",{bubbles:true}));return}
+  if(a==="save"){const ta=b.closest(".hdform")?.querySelector(".hdta");if(!ta)return;const t=ta.value.replace(/\s+$/,"").replace(/\n・$/,""),m=$("#hdfmsg");
+    if(!t.replace(/[・\s]/g,"")){m.textContent=HD.edit==="new"?"メモを入力してください":"空にはできません。消すときは「消す」を押してください";m.classList.add("ng");return}
+    if(HD.edit==="new"){if(myPut("hikidashi","m","h-"+opKey(),{tab:HD.tab,text:t,d:ymd(new Date()),c:Date.now()})){hdEndEdit();hdMsg("保存しました");showKizuki()}return}
+    const r=myGet("hikidashi","m",HD.edit);
+    if(!r){if(myPut("hikidashi","m","h-"+opKey(),{tab:HD.tab,text:t,d:ymd(new Date()),c:Date.now()})){hdEndEdit();hdMsg("このメモはほかの端末で消されていたので、新しいメモとして保存しました");showKizuki()}return}
+    if(myPut("hikidashi","m",HD.edit,{...plain(r),text:t,u:ymd(new Date())})){hdEndEdit();hdMsg("直しました");showKizuki()}return}
+  if(a==="pin"){const r=myGet("hikidashi","m",d.id);if(!r)return;const had=hdPinId(HD.tab);
+    if(myPut("hikidashi","pin",HD.tab,{id:d.id})){hdMsg(`「${hdFirst(r.text)}」を固定しました${had?"（前に固定していたメモは下に戻しました）":""}`);showKizuki();scrollTo({top:$("#hd-card").getBoundingClientRect().top+scrollY-60})}return}
+  if(a==="unpin"){if(myDel("hikidashi","pin",HD.tab)){hdMsg("固定を外しました");showKizuki()}return}
+  if(a==="del"){if(b.dataset.armed){if(myDel("hikidashi","m",d.id)){if(hdPinId(HD.tab)===null&&myGet("hikidashi","pin",HD.tab)?.id===d.id)myDel("hikidashi","pin",HD.tab);if(HD.edit===d.id)hdEndEdit();hdMsg("消しました");showKizuki()}return}
+    b.dataset.armed="1";b.textContent="もう一度押すと消えます";clearTimeout(armTimer);armTimer=setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent="消す"}},3000);return}
 });
 
 /* 反省タブの「反省」：レースを選んで書く（札は選ばない）＋たまった反省（レースごと）
@@ -911,7 +944,7 @@ async function showHsNotes(){
   if(MM.day==="p"&&!MM.pin)MM.day="t";
   const date=MM.day==="y"?y:t;
   let races=[];if(MM.day==="t"||MM.day==="y")races=await mmRaces(MM.k,date);
-  if(my!==HS_SEQ||HT.view!=="n")return; /* 待っている間に描き直した・気づきへ切り替えたとき */
+  if(my!==HS_SEQ||HT.view!=="n")return; /* 待っている間に描き直した・引き出しへ切り替えたとき */
   if((MM.day==="t"||MM.day==="y")&&!races.some(r=>r.rk===MM.rk))MM.rk=null; /* 自動では選ばない（違うレースに付けないように） */
   MM_RACES=races;
   const all=hsAll(),cur=mmCur(races);
@@ -1793,7 +1826,6 @@ async function showVenue(){
     <h3>特徴（まとめ）</h3><textarea class="ed" id="vn-memo" data-keep="vnm-${esc(cur)}" placeholder="${ro?"まだ特徴が書かれていません":"例：直線が長く差しが届く（上書きしていきます）"}"${ro?" disabled":""}>${esc(dv("vnm-"+cur,memo))}</textarea>
     <div class="edrow"><button class="btn fill" id="vn-save"${ro?" disabled":""}>特徴を保存</button><span class="msg" id="vn-msg">${ro?`書き込むには <a href="#settings">設定</a> で合言葉を貼ってください`:""}</span></div>
     <div id="vn-notes">${venueNotesHTML(cur)}</div>
-    ${(()=>{const ks=kzAll().filter(k=>kzMatchVenue(k,cur,bank));return ks.length?`<h3 style="margin-top:6px">この場・${esc(bank)}の気づき</h3>${ks.map(k=>kzEntry(k)).join("")}`:""})()}
     <h3 style="margin-top:6px">結果の傾向</h3>
     <div class="seg" id="vn-kind" role="group" aria-label="集計するレース"><button data-vk="F1" class="${K9?"":"on"}" aria-pressed="${!K9}">F1戦（7車）</button><button data-vk="G" class="${K9?"on":""}" aria-pressed="${K9}">グレード（9車）</button></div>
     ${V.n?`<div class="tw"><table><thead><tr><th></th><th>${esc(cur)}（${V.n}）</th><th>${bank}平均（${B.n}）</th></tr></thead><tbody>
