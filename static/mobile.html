@@ -146,7 +146,11 @@ input[type=search]{width:100%;padding:8px 10px;font-size:16px}
 /* 下から出る選手画面 */
 .sheet-bg{position:fixed;inset:0;background:#0007;z-index:20;display:flex;align-items:flex-end;justify-content:center}
 .sheet{background:var(--panel);width:100%;max-width:480px;max-height:88vh;overflow-y:auto;border-radius:14px 14px 0 0;padding:10px max(14px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:10px}
-.sheet .bar{display:flex;align-items:center;gap:8px}
+.sheet .bar{display:flex;align-items:center;gap:8px;position:sticky;top:-10px;z-index:2;background:var(--panel);margin-top:-10px;padding:10px 0 6px;border-bottom:1px solid var(--line)} /* 下へ動かしても閉じる×が見えるように */
+.sheet{overscroll-behavior:contain}@supports (height:1dvh){.sheet{max-height:88dvh}}
+.sheet .close{min-width:44px;min-height:44px}
+.sheet .endclose{align-self:stretch;min-height:44px;font-size:.9rem}
+.sheet .scond{display:flex;flex-direction:column;gap:4px;background:var(--accent-soft);border-radius:8px;padding:6px 8px}.sheet .scond .cbtn{display:flex;gap:4px;flex-wrap:wrap}
 .sheet .close{margin-left:auto;background:none;border:0;font:inherit;font-size:1.4rem;color:var(--muted);padding:0 4px;cursor:pointer}
 .bottom{position:fixed;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom,0px);z-index:10}
 .bottom div{max-width:480px;flex:1;display:flex}
@@ -671,6 +675,8 @@ function noteAction(b,redraw){
 let OPEN_BOX=null;
 /* レース画面：この出走の選手の短評（印・最新1行・その場で書く） */
 let RACE_CTX=null;
+// F1の調子を付ける場所（開催ID＝レースIDの先頭10桁、日＝11〜12桁目）。グレードやPC版の手入力では null
+const f1Cond=(V,R,r)=>/^\d{16}$/.test(String(R.rid||""))&&!R.grade&&r?.name?{mid:String(R.rid).slice(0,10),day:+String(R.rid).slice(10,12),nk:"nm"+String(r.name).replace(/\s/g,""),venue:V.venue}:null;
 function raceNotesHTML(){
   if(!RACE_CTX)return "";const {D,V,R}=RACE_CTX,ctx=raceCtx(D,V,R);
   const cMid=/^\d{16}$/.test(String(R.rid||""))&&!R.grade?String(R.rid).slice(0,10):"",cDay=cMid?+String(R.rid).slice(10,12):0; // F1の調子：開催ID＝レースIDの先頭10桁、日＝11〜12桁目
@@ -701,7 +707,7 @@ document.addEventListener("click",e=>{
   const nb=e.target.closest("#race-notes [data-nact]");
   if(nb){if(nb.dataset.nact==="open"){OPEN_BOX=OPEN_BOX===nb.dataset.box?null:nb.dataset.box;drawRaceNotes();const t=$("#t-"+CSS.escape(nb.dataset.box));if(t)t.focus()}else noteAction(nb,drawRaceNotes);return}
   const op=e.target.closest("#race-notes [data-open-rider]");
-  if(op&&RACE_CTX){const r=RACE_CTX.R.riders.find(x=>String(x.car)===op.dataset.car);if(r)openRider(r.key,{...r,ctx:raceCtx(RACE_CTX.D,RACE_CTX.V,RACE_CTX.R)})}});
+  if(op&&RACE_CTX){const r=RACE_CTX.R.riders.find(x=>String(x.car)===op.dataset.car);if(r)openRider(r.key,{...r,ctx:raceCtx(RACE_CTX.D,RACE_CTX.V,RACE_CTX.R),cond:f1Cond(RACE_CTX.V,RACE_CTX.R,r)})}});
 
 /* ---------- 反省・気づき ----------
   反省：my/rmemo.json の col.m  ID＝"m-"+opKey()  1件＝1つの反省（同じレースに何件でも書ける）
@@ -1183,7 +1189,7 @@ function bindRace(D,V,R){
   document.querySelectorAll("#race .ln").forEach(b=>b.onclick=e=>{if(e.target.closest(".nm"))return;
     if(e.target.closest(".sv")){const rn=$("#race-notes");if(rn)rn.scrollIntoView({block:"start"});return} /* S評価の四角：Sラインは変えず、S評価のボタンへ */const i=b.dataset.i;if(SB_MODE==="b"){SB_B={k:sbKey(R),i:sbB(R)===+i?null:+i}}else st.s=st.s===i?"n":i;showRace(D,V,R)});
   document.querySelectorAll("#race [data-sbm]").forEach(b=>b.onclick=()=>{SB_MODE=b.dataset.sbm;showRace(D,V,R)});
-  document.querySelectorAll("#race .nm").forEach(b=>b.onclick=e=>{e.stopPropagation();const r=R.riders.find(x=>x.car==b.dataset.car);openRider(r.key,{...r,ctx:raceCtx(D,V,R)})});
+  document.querySelectorAll("#race .nm").forEach(b=>b.onclick=e=>{e.stopPropagation();const r=R.riders.find(x=>x.car==b.dataset.car);openRider(r.key,{...r,ctx:raceCtx(D,V,R),cond:f1Cond(V,R,r)})});
   if(RACE_CTX?.R!==R){OPEN_BOX=null;HS_MSG="";for(const k in HS)delete HS[k]} // 手入力の並びなどで、選んだラインの番号を持ち越さない
   RACE_CTX={D,V,R};
   if(!$("#race-notes")&&R.riders?.length)$("#race").insertAdjacentHTML("beforeend",raceNotesHTML());
@@ -1250,13 +1256,14 @@ function showManual(D,V,R){const box=$("#manual");box.hidden=false;
 
 /* ---------- 選手画面 ---------- */
 let SHEET_TODAY=null;
-addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#sheet .sheet")){$("#sheet").innerHTML="";delete $("#sheet").dataset.key}});
+addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#sheet .sheet"))closeSheet()});
 async function openRider(key,today,keep){
   if(!key)return;
   const box=$("#sheet");if(box.dataset.key!==key){if(String(OPEN_BOX).startsWith("sheet-"))OPEN_BOX=null;NOTE_EDIT=null;SHEET_VF="すべて"}
   box.dataset.key=key;SHEET_TODAY=today||null;
   const y=keep&&$("#sheet .sheet")?$("#sheet .sheet").scrollTop:0;
-  if(!keep){box.innerHTML=`<div class="sheet-bg"><div class="sheet"><div class="bar"><h2>読み込み中…</h2><button class="close" aria-label="閉じる">×</button></div></div></div>`;
+  if(!keep){if(!box.innerHTML&&!history.state?.sheet)history.pushState({sheet:1},""); /* 戻るで閉じられるように */
+  box.innerHTML=`<div class="sheet-bg"><div class="sheet"><div class="bar"><h2>読み込み中…</h2><button class="close" aria-label="閉じる">×</button></div></div></div>`;
   bindSheet();}
   let data=null;try{data=await getJSON(`data/r/${encodeURIComponent(key)}.json`,false)}catch(e){}
   // 選手IDがまだ付いていない古いデータは名前で探す
@@ -1272,6 +1279,7 @@ async function openRider(key,today,keep){
     <div class="gbtns" role="group" aria-label="S評価を選ぶ">${GRADES.map(g=>`<button data-g="${g}" class="${g===n.grade?"on":""}"${ro?" disabled":""}>${g}</button>`).join("")}</div>
     ${ro?`<div class="muted">書き込むには <a href="#settings">設定</a> で合言葉を貼ってください</div>`:`<div class="muted">押すとすぐ保存。同じものをもう一度押すと消えます</div>`}
     ${logs.length?`<div class="loglist">変更履歴：${logs.map(l=>`${esc(l.d)} ${esc(l.from||"—")}→${esc(l.to||"—")}`).join("　")}</div>`:""}
+    ${sheetCondHTML(today)}
     <label class="pnrow"><input type="checkbox" id="rd-pn"${pnOn(key)?" checked":""}${ro?" disabled":""}> S級残留の点数勝負中（番手のとき「番手点数勝負」の札が付きます）</label>
     <h3>まとめ</h3><textarea class="ed" id="rd-memo" data-keep="rdm-${esc(key)}" placeholder="この選手はこういう選手、というまとめ（上書きしていきます）"${ro?" disabled":""}>${esc(ro?n.memo:dv("rdm-"+key,n.memo))}</textarea>
     <div class="edrow"><button class="btn fill" id="rd-save"${ro?" disabled":""}>まとめを保存</button><span class="msg" id="rd-msg"></span></div>
@@ -1282,6 +1290,7 @@ async function openRider(key,today,keep){
       <div class="hl">${linesWithSB(r[4],r[5],r[6],r[7],x.car)}</div>
       <div class="hr"><span class="rank ${(+x.rank)>=4||!(+x.rank)?"hot-t":""}">${esc(x.rank||"—")}${+x.rank?"着":""}</span>${comboHTML(r[8],"xs")}<span class="${r[9]>=10000?"hot-t":""}">${yen(r[9])}</span><a class="vlink" href="${r[3]}" target="_blank" rel="noopener">映像</a></div></div>`}).join("")}</div>
       <div class="muted">紫の枠＝この選手。車番の上＝予想印、下＝S・B</div>`;
+  h+=`<button class="btn endclose">閉じる</button>`;
   const sh=$("#sheet .sheet");if(!sh||$("#sheet").dataset.key!==key)return; // 読み込み中に閉じた・別の選手を開いた
   sh.innerHTML=h;bindSheet();if(keep)sh.scrollTop=y;showSync();
   sh.querySelectorAll(".gbtns button").forEach(b=>b.onclick=()=>{if(setGrade(key,b.dataset.g)){openRider(key,today,true);refreshList();redrawGrade(key)}});
@@ -1312,8 +1321,34 @@ document.addEventListener("click",e=>{
   if(nb.dataset.nact==="open"){const bid=nb.dataset.box;OPEN_BOX=OPEN_BOX===bid?null:bid;drawSheetNotes();const t=$("#t-"+CSS.escape(bid));if(t)t.focus();return}
   noteAction(nb,()=>{drawSheetNotes();drawRaceNotes()})});
 function refreshList(){if(location.hash==="#riders")showRiders()}
+// 選手の画面の「調子」：F1のレース画面・グレードの出走表から開いたときだけ（その開催のその日の調子。レース画面の調子と同じもの）
+function sheetCondHTML(t){
+  if(t?.cond){const c=t.cond;return `<div class="scond"><span class="svl">調子（${esc(c.venue)} ${c.day===1?"初日":c.day+"日目"}・この日の状態）</span><div>${cBtnsF1(c.mid,c.day,c.nk,c.venue)}</div></div>`}
+  if(t?.gcond&&GDATA[t.gcond.id]){const c=t.gcond,G=GDATA[c.id],dl=c.dk==="pre"?"事前評価":(G.days?.[+c.dk.slice(1)-1]?.label||c.dk.slice(1)+"日目");
+    return `<div class="scond"><span class="svl">調子（${esc(G.venue)} ${esc(dl)}${c.dk==="pre"?"":"の夜に入れる・翌日に向けた調子"}）</span>${gBtns(G,c.dk,c.nk,!MY.tok)}</div>`}
+  return ""}
+document.addEventListener("click",e=>{
+  const b=e.target.closest("#sheet .scond [data-ck],#sheet .scond [data-cclr],#sheet .scond [data-gk],#sheet .scond [data-gclr]");if(!b||b.disabled)return;
+  const t=SHEET_TODAY,key=$("#sheet").dataset.key;let ok=false;
+  if(b.dataset.ck||b.dataset.cclr){const [mid,day,nk]=(b.dataset.ck||b.dataset.cclr).split("|"),k=`d${day}:${nk}`,cur=gRec(mid,"d"+day,nk);
+    if(b.dataset.ck)ok=myPut("kaisai",mid,k,{...plain(cur),g:b.dataset.g,v:b.dataset.cv||cur.v||""});else if(cur.g){const r={...plain(cur)};delete r.g;ok=myPut("kaisai",mid,k,r)}
+    if(ok){const y=scrollY;drawRaceNotes();scrollTo(0,y)}}
+  else{const c=t?.gcond;if(!c)return;const [dk,nk]=(b.dataset.gk||b.dataset.gclr).split("|"),cur=gRec(c.id,dk,nk);
+    if(b.dataset.gk)ok=myPut("kaisai",c.id,`${dk}:${nk}`,{...plain(cur),g:b.dataset.g,v:GDATA[c.id]?.venue||cur.v||""});else if(cur.g){const r={...plain(cur)};delete r.g;ok=myPut("kaisai",c.id,`${dk}:${nk}`,r)}
+    if(ok&&st.grade===c.id&&$("#grade-view")){const y=scrollY;showGrade(c.id).then(()=>scrollTo(0,y))}}
+  if(ok&&key)openRider(key,t,true)});
+// 選手の画面を閉じる。スマホの「戻る」でも閉じる（開くときに履歴を1つ足す）
+let SHEET_CLOSING=false; // ×などで閉じて、戻る（history.back）の知らせを待っている間
+const sheetDraftLeft=()=>[...document.querySelectorAll("#sheet textarea[data-keep]")].some(t=>(DRAFT[t.dataset.keep]||"").trim()&&!t.disabled);
+function closeSheet(){const s=$("#sheet");if(!s.dataset.key&&!s.innerHTML)return;
+  if(sheetDraftLeft())fToast("書きかけの文は残してあります。同じ選手を開くと続きから書けます（ページを開き直すと消えます）");
+  s.innerHTML="";delete s.dataset.key;if(history.state?.sheet){SHEET_CLOSING=true;history.back()}}
+addEventListener("popstate",()=>{const s=$("#sheet");
+  if(SHEET_CLOSING){SHEET_CLOSING=false;if(s.innerHTML)history.pushState({sheet:1},"");return} // 閉じた直後に別の選手を開いたときは、その画面の分を足し直す
+  if(s.innerHTML){if(sheetDraftLeft())fToast("書きかけの文は残してあります。同じ選手を開くと続きから書けます（ページを開き直すと消えます）");s.innerHTML="";delete s.dataset.key;return}
+  if(history.state?.sheet)history.back()}); // 閉じたあとの「選手の画面」の分は読み飛ばす（戻るが1回むだにならないように）
 function bindSheet(){const bg=$("#sheet .sheet-bg");if(!bg)return;
-  bg.onclick=e=>{if(e.target===bg||e.target.closest(".close")){$("#sheet").innerHTML="";delete $("#sheet").dataset.key}};}
+  bg.onclick=e=>{if(e.target===bg||e.target.closest(".close,.endclose"))closeSheet()};}
 
 /* ---------- 傾向（ページ側で集計） ---------- */
 async function loadTrend(){if(!TREND){TREND=await getJSON("data/trend.json");TREND.ix=Object.fromEntries(TREND.cols.map((c,i)=>[c,i]));TREND.lix=Object.fromEntries(TREND.lcols.map((c,i)=>[c,i]));TREND.rows.forEach((r,i)=>r.__i=i)}return TREND}
@@ -1556,7 +1591,7 @@ function gPreHTML(G,ro){
     <div class="vtags">${["地区別","級班順","脚質 逃・両","脚質 追"].map(a=>`<button class="${GAF===a?"on":""}" data-gaf="${a}">${a}</button>`).join("")}</div>`;
   if(!ents.length)return h+`<div class="empty">あっせん情報がまだ出ていません</div>`;
   let list=ents.filter(e=>!e.out);if(GAF==="脚質 逃・両")list=list.filter(e=>e.style&&e.style!=="追");if(GAF==="脚質 追")list=list.filter(e=>e.style==="追");
-  const row=e=>{const v=gRec(G.id,"pre",e.nkey);return `<div class="grow ${e.out?"out":""}"><div class="l1"><button class="nm2" data-gopen="${esc(e.key)}" data-name="${esc(e.name)}">${esc(e.name)}</button><span class="muted">${esc(e.pref)} ${esc(e.klass)} ${e.term?e.term+"期":""}${e.score?" "+e.score:""}${e.style?" "+esc(e.style):""}</span>${gSv(e.key)}</div>${gSvPick(e.key)}
+  const row=e=>{const v=gRec(G.id,"pre",e.nkey);return `<div class="grow ${e.out?"out":""}"><div class="l1"><button class="nm2" data-gopen="${esc(e.key)}" data-name="${esc(e.name)}" data-gc="pre|${esc(e.nkey)}">${esc(e.name)}</button><span class="muted">${esc(e.pref)} ${esc(e.klass)} ${e.term?e.term+"期":""}${e.score?" "+e.score:""}${e.style?" "+esc(e.style):""}</span>${gSv(e.key)}</div>${gSvPick(e.key)}
     ${e.out?`<div class="muted">欠場</div>`:`${gBtns(G,"pre",e.nkey,ro)}<input class="gin" data-gnote="pre|${esc(e.nkey)}" data-keep="gn-${esc(G.id)}-pre-${esc(e.nkey)}" value="${esc(dv("gn-"+G.id+"-pre-"+e.nkey,v.n||""))}" placeholder="事前のメモ（任意）"${ro?" disabled":""}>`}</div>`};
   if(GAF==="地区別"){
     const others=list.filter(e=>!AREAS7.includes(e.area)),cnt=a=>list.filter(e=>e.area===a).length;
@@ -1585,13 +1620,13 @@ function gDayHTML(G,day,s,ro){
   const tlab=day>1||done?"タイム":"";
   // スマホ：1人2〜3段
   const runTxt=runs=>runs.map(q=>`${q.slot==="r1"?"一予1":"一予2"} ${q.mark} ${q.pt}点`).join(" / ");
-  h+=`<div class="g-sp">`+rows.map(({x,v,p,r1,bd,runs,hist})=>`<div class="grow"><div class="l1">${car(x.car)}<button class="nm2" data-gopen="${esc(x.key)}" data-name="${esc(x.name)}">${esc(x.name)}</button><span class="muted">${esc(x.area||x.pref)} ${x.score??""}</span>${gSv(x.key)}${runs.length?`<span class="muted">${esc(runTxt(runs))}（計${runs.reduce((a,q)=>a+q.pt,0)}点）</span>`:""}${bd?`<span class="gbd" title="二次予選Bに届くのに必要な着（目安）">ボーダー${esc(bd)}</span>`:""}</div>
+  h+=`<div class="g-sp">`+rows.map(({x,v,p,r1,bd,runs,hist})=>`<div class="grow"><div class="l1">${car(x.car)}<button class="nm2" data-gopen="${esc(x.key)}" data-name="${esc(x.name)}" data-gc="${esc(dk)}|${esc(x.nkey)}">${esc(x.name)}</button><span class="muted">${esc(x.area||x.pref)} ${x.score??""}</span>${gSv(x.key)}${runs.length?`<span class="muted">${esc(runTxt(runs))}（計${runs.reduce((a,q)=>a+q.pt,0)}点）</span>`:""}${bd?`<span class="gbd" title="二次予選Bに届くのに必要な着（目安）">ボーダー${esc(bd)}</span>`:""}</div>
     <div class="l2g"><span class="lab">着順</span>${gHistHTML(hist)}${tlab?`<span class="lab">${tlab}</span>${gTimeHTML(G,x,R,day,best,done)}`:""}</div>
     ${gSvPick(x.key)}${gBtns(G,dk,x.nkey,ro)}${p?`<div class="gprev">${esc(p.from)}の短評：<b>${esc(p.n)}</b></div>`:""}
     <input class="gin" data-gnote="${dk}|${esc(x.nkey)}" data-rkey="${esc(x.key)}" data-name="${esc(x.name)}" data-keep="gn-${esc(G.id)}-${dk}-${esc(x.nkey)}" value="${esc(dv("gn-"+G.id+"-"+dk+"-"+x.nkey,v.n||""))}" placeholder="短評（選手の画面にも残る）"${ro?" disabled":""}></div>`).join("")+`</div>`;
   // PC：横長の表
   h+=`<div class="g-pc tw"><table class="gt"><thead><tr><th>車</th><th>選手</th><th>地区</th><th>得点</th><th>S評価</th><th>着順</th><th>タイム</th>${pts?"<th>一予1</th>":""}${showB?"<th>ボーダー（目安）</th>":""}<th>前の短評</th><th>今日の調子（翌日に向けて）</th><th>短評</th></tr></thead><tbody>`+
-    rows.map(({x,v,p,r1,bd,hist})=>`<tr><td>${car(x.car)}</td><td><button class="nm2" data-gopen="${esc(x.key)}" data-name="${esc(x.name)}">${esc(x.name)}</button></td><td>${esc(x.area||x.pref)}</td><td class="n">${x.score??""}</td><td>${gSv(x.key)}${gSvPick(x.key)}</td><td>${gHistHTML(hist)}</td><td class="n">${gTimeHTML(G,x,R,day,best,done)}</td>${pts?`<td>${r1?esc(r1.mark)+" "+r1.pt+"点":""}</td>`:""}${showB?`<td>${bd?`<span class="gbd">${esc(bd)}</span>`:""}</td>`:""}
+    rows.map(({x,v,p,r1,bd,hist})=>`<tr><td>${car(x.car)}</td><td><button class="nm2" data-gopen="${esc(x.key)}" data-name="${esc(x.name)}" data-gc="${esc(dk)}|${esc(x.nkey)}">${esc(x.name)}</button></td><td>${esc(x.area||x.pref)}</td><td class="n">${x.score??""}</td><td>${gSv(x.key)}${gSvPick(x.key)}</td><td>${gHistHTML(hist)}</td><td class="n">${gTimeHTML(G,x,R,day,best,done)}</td>${pts?`<td>${r1?esc(r1.mark)+" "+r1.pt+"点":""}</td>`:""}${showB?`<td>${bd?`<span class="gbd">${esc(bd)}</span>`:""}</td>`:""}
       <td class="gnote">${p?`${esc(p.n)} <span class="muted">（${esc(p.from)}）</span>`:`<span class="muted">—</span>`}</td><td>${gBtns(G,dk,x.nkey,ro)}</td>
       <td class="gnote"><input class="gin" data-gnote="${dk}|${esc(x.nkey)}" data-rkey="${esc(x.key)}" data-name="${esc(x.name)}" data-keep="gn-${esc(G.id)}-${dk}-${esc(x.nkey)}" value="${esc(dv("gn-"+G.id+"-"+dk+"-"+x.nkey,v.n||""))}" placeholder="短評"${ro?" disabled":""}></td></tr>`).join("")+`</tbody></table></div>`;
   const next=races.find(r=>r.no>R.no);
@@ -1631,7 +1666,7 @@ document.addEventListener("click",e=>{
   if(e.target.closest("[data-gupd]")){gUpdStart();return}
   const hd=e.target.closest("[data-ghd]");if(hd){const sp=hd.nextElementSibling;if(sp){sp.hidden=!sp.hidden;hd.setAttribute("aria-expanded",!sp.hidden)}return}
   const b=e.target.closest("[data-gday],[data-grace],[data-gaf],[data-garea],[data-gk],[data-gclr],[data-gopen],[data-svopen],[data-svp],[data-svclose]");if(!b||b.disabled)return;
-  if(b.dataset.gopen){openRider(b.dataset.gopen,{name:b.dataset.name});return}
+  if(b.dataset.gopen){const [gdk,gnk]=(b.dataset.gc||"").split("|");openRider(b.dataset.gopen,{name:b.dataset.name,gcond:b.dataset.gc?{id,dk:gdk,nk:gnk}:null});return}
   if(b.dataset.svopen!=null||b.dataset.svclose){const y=scrollY;GSV_OPEN=b.dataset.svclose||GSV_OPEN===b.dataset.svopen?null:b.dataset.svopen;showGrade(id).then(()=>scrollTo(0,y));return}
   if(b.dataset.svp){const y=scrollY;if(setGrade(b.dataset.svp,b.dataset.g)){GSV_OPEN=null;refreshList();showGrade(id).then(()=>scrollTo(0,y))}return}
   if(b.dataset.garea!=null){GAREA=b.dataset.garea;store.set("garea",GAREA);GSV_OPEN=null;showGrade(id);return}
