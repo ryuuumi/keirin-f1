@@ -136,6 +136,15 @@ input[type=search]{width:100%;padding:8px 10px;font-size:16px}
 .vgrid button{border:1px solid var(--line);border-radius:6px;padding:5px 0;font:inherit;font-weight:700;font-size:.8rem;background:var(--panel);color:var(--ink)}
 .vgrid button.on{background:var(--accent);color:var(--panel);border-color:var(--accent)}
 .vgrid small{display:block;font-size:.6rem;color:var(--muted);font-weight:400}
+#vn-sort{margin:4px 0}#vn-sort button{min-height:40px}.vgrid small{font-size:.68rem}
+.bkbox{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.bkbox>div{border:1px solid var(--line);border-radius:8px;padding:7px 9px;display:flex;flex-direction:column;gap:3px}
+.bk-k{font-size:.72rem;color:var(--muted);font-weight:700}.bk-v{font-size:1.25rem;font-weight:700;font-family:var(--f-num)}.bk-v small{font-size:.75rem;font-weight:400;margin-left:2px}
+.bk-t{font-size:.72rem;font-weight:700;color:var(--muted)}.bk-t.long{color:var(--accent)}.bk-t.short{color:var(--hot)}.bk-s{font-size:.7rem;color:var(--muted)}
+.bsc{position:relative;height:6px;border-radius:99px;background:var(--line);margin:5px 2px 1px}
+.bsc i{position:absolute;top:-4px;width:4px;height:14px;margin-left:-2px;border-radius:2px;background:var(--ink)}
+.bsc b{position:absolute;top:-2px;width:3px;height:10px;margin-left:-1.5px;border-radius:1px;background:var(--accent)}
+.bends{display:flex;justify-content:space-between;font-size:.62rem;color:var(--muted)}.bk-n{font-size:.68rem}
 .vgrid button.on small{color:var(--panel)}
 .vhead{font-size:.7rem;color:var(--muted);font-weight:700;margin-top:4px}
 .rlist .r{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);cursor:pointer;background:none;border-left:0;border-right:0;border-bottom:0;width:100%;font:inherit;color:var(--ink);text-align:left}
@@ -1386,6 +1395,29 @@ function bindSheet(){const bg=$("#sheet .sheet-bg");if(!bg)return;
 /* ---------- 傾向（ページ側で集計） ---------- */
 async function loadTrend(){if(!TREND){TREND=await getJSON("data/trend.json");TREND.ix=Object.fromEntries(TREND.cols.map((c,i)=>[c,i]));TREND.lix=Object.fromEntries(TREND.lcols.map((c,i)=>[c,i]));TREND.rows.forEach((r,i)=>r.__i=i)}return TREND}
 const bankOf=v=>TREND.bank333.includes(v)?"333m":TREND.bank500.includes(v)?"500m":"400m";
+// バンクの形：みなし直線（m）とカント（センター部の傾き。cd＝度と分（秒は切り捨て）、c＝cd を度に直したもの。画面の表示と順位がそろうように）。b＝周長。千葉（250mの木のバンク）は数字がないので入れない
+// 出典：みなし直線＝Wikipedia「競輪場」の一覧表（広島だけオッズパーク）、カント＝オッズパークの各場のコース情報（センター部路面傾斜）
+const BANK={"函館":{b:400,s:51.3,c:30.6,cd:"30°36′"},"青森":{b:400,s:58.9,c:32.25,cd:"32°15′"},"いわき平":{b:400,s:62.7,c:32.9,cd:"32°54′"},"弥彦":{b:400,s:63.1,c:32.4,cd:"32°24′"},"前橋":{b:335,s:46.7,c:36.0,cd:"36°00′"},"取手":{b:400,s:54.8,c:31.5,cd:"31°30′"},"宇都宮":{b:500,s:63.3,c:25.7833,cd:"25°47′"},"大宮":{b:500,s:66.7,c:26.2667,cd:"26°16′"},"西武園":{b:400,s:47.6,c:29.4333,cd:"29°26′"},"京王閣":{b:400,s:51.5,c:32.1667,cd:"32°10′"},"立川":{b:400,s:58.0,c:31.2167,cd:"31°13′"},"松戸":{b:333,s:38.2,c:29.7333,cd:"29°44′"},"川崎":{b:400,s:58.0,c:32.1667,cd:"32°10′"},"平塚":{b:400,s:54.2,c:31.4667,cd:"31°28′"},"小田原":{b:333,s:36.1,c:35.5667,cd:"35°34′"},"伊東":{b:333,s:46.6,c:34.6833,cd:"34°41′"},"静岡":{b:400,s:56.4,c:30.7167,cd:"30°43′"},"名古屋":{b:400,s:58.8,c:34.0167,cd:"34°01′"},"岐阜":{b:400,s:59.3,c:32.25,cd:"32°15′"},"大垣":{b:400,s:56.0,c:30.6167,cd:"30°37′"},"豊橋":{b:400,s:60.3,c:33.8333,cd:"33°50′"},"富山":{b:333,s:43.0,c:33.6833,cd:"33°41′"},"松阪":{b:400,s:61.5,c:34.4167,cd:"34°25′"},"四日市":{b:400,s:62.4,c:32.25,cd:"32°15′"},"福井":{b:400,s:52.8,c:31.4667,cd:"31°28′"},"奈良":{b:333,s:38.0,c:33.4167,cd:"33°25′"},"向日町":{b:400,s:47.3,c:30.4833,cd:"30°29′"},"和歌山":{b:400,s:59.9,c:32.25,cd:"32°15′"},"岸和田":{b:400,s:56.7,c:30.9333,cd:"30°56′"},"玉野":{b:400,s:47.9,c:30.6167,cd:"30°37′"},"広島":{b:400,s:57.9,c:30.7833,cd:"30°47′"},"防府":{b:333,s:42.5,c:34.6833,cd:"34°41′"},"高松":{b:400,s:54.8,c:33.25,cd:"33°15′"},"小松島":{b:400,s:55.5,c:29.7667,cd:"29°46′"},"高知":{b:500,s:52.0,c:24.4833,cd:"24°29′"},"松山":{b:400,s:58.6,c:34.0167,cd:"34°01′"},"小倉":{b:400,s:56.9,c:34.0167,cd:"34°01′"},"久留米":{b:400,s:50.7,c:31.4667,cd:"31°28′"},"武雄":{b:400,s:64.4,c:32.0,cd:"32°00′"},"佐世保":{b:400,s:40.2,c:31.4667,cd:"31°28′"},"別府":{b:400,s:59.9,c:33.6833,cd:"33°41′"},"熊本":{b:400,s:60.3,c:34.25,cd:"34°15′"}};
+const bankGrp=b=>b<=335?"333":String(b);
+// 場の名前の下に出す「みなし直線」「カント」の2つの箱
+function bankBoxHTML(v){const r=BANK[v];if(!r)return "";
+  const all=Object.values(BANK),g=all.filter(x=>bankGrp(x.b)===bankGrp(r.b)),gl=bankGrp(r.b);
+  const avg=k=>g.reduce((a,x)=>a+x[k],0)/g.length;
+  const rank=(arr,k)=>arr.filter(x=>x[k]>r[k]).length+1,same=(arr,k)=>arr.filter(x=>x[k]===r[k]).length;
+  const rk=(k,word)=>{const n=same(g,k);return `${gl}の${g.length}場で${word}ほうから${rank(g,k)}番目${n>1?`（同じ値が${n}場）`:""}・全${all.length}場では${rank(all,k)}番目`};
+  const lo=k=>all.reduce((a,x)=>x[k]<a[k]?x:a),hi=k=>all.reduce((a,x)=>x[k]>a[k]?x:a);
+  const pos=(k,x)=>((x-lo(k)[k])/(hi(k)[k]-lo(k)[k])*100).toFixed(1);
+  const as=avg("s"),ac=avg("c"),ds=r.s-as,dc=r.c-ac,pre=gl+"では";
+  const ts=ds>=2?["long","長い"]:ds<=-2?["short","短い"]:["","ふつう"],tc=dc>=.5?["short","きつい"]:dc<=-.5?["long","ゆるい"]:["","ふつう"];
+  const sc=(k,a,l,h)=>`<div class="bsc" aria-hidden="true"><b style="left:${pos(k,a)}%"></b><i style="left:${pos(k,r[k])}%"></i></div><div class="bends"><span>${l}</span><span>${h}</span></div>`;
+  return `<div class="bkbox">
+    <div><span class="bk-k">みなし直線</span><span class="bk-v">${r.s.toFixed(1)}<small>m</small></span><span class="bk-t ${ts[0]}">${pre}${ts[1]}</span>${sc("s",as,lo("s").s.toFixed(1)+"m",hi("s").s.toFixed(1)+"m")}
+      <span class="bk-s">${gl}平均 ${as.toFixed(1)}m。${rk("s","長い")}</span></div>
+    <div><span class="bk-k">カント（センター）</span><span class="bk-v">${r.cd}</span><span class="bk-t ${tc[0]}">${pre}${tc[1]}</span>${sc("c",ac,lo("c").cd,hi("c").cd)}
+      <span class="bk-s">${gl}平均 ${ac.toFixed(1)}°。${rk("c","急な")}</span></div></div>
+    <div class="muted bk-n">目盛り：左はしが全場でいちばん短い（ゆるい）場、右はしがいちばん長い（きつい）場。太い印がこの場、緑の線が${gl}の平均${gl==="500"?"（500は3場だけなので、平均とのくらべは目安）":""}</div>`}
+const VSORTS=[["n","北から順"],["s","直線が長い順"],["c","カントが急な順"]];
+
 // f.kind："F1"（初期。F1の7車立て）／"G"（グレードの9車立て）。g 列がない古いデータは全部F1扱い
 const rowKind=r=>TREND.ix.g==null?"F1":r[TREND.ix.g];
 const typesOf=kind=>kind==="G"?(TREND.types9||[]):TREND.types;
@@ -1813,8 +1845,13 @@ async function showVenue(){
   if(!TREND){$("#vn-body").innerHTML=`<div class="card empty">読み込み中…</div>`;await loadTrend()}
   const cur=store.get("venue",null);const cls="S級";
   const has9=new Set(filterRows({cls,kind:"G"}).map(r=>r[TREND.ix.venue]));
-  $("#vn-pick").innerHTML=`<h2>競輪場を選ぶ</h2><div class="muted">北から順。数字は周長。★＝グレード（9車）の結果あり</div><div class="vgrid">${TREND.venues.map(v=>`<button class="${v===cur?"on":""}" data-v="${esc(v)}">${esc(v)}${has9.has(v)?"<sup>★</sup>":""}<small>${bankOf(v).replace("m","")}</small></button>`).join("")}</div>`;
-  $("#vn-pick").onclick=e=>{const b=e.target.closest("button[data-v]");if(!b)return;store.set("venue",b.dataset.v);showVenue();setTimeout(()=>$("#vn-body").scrollIntoView({behavior:"smooth"}),50)};
+  const vs=VSORTS.some(x=>x[0]===store.get("vsort","n"))?store.get("vsort","n"):"n";
+  const vlist=vs==="n"?TREND.venues:[...TREND.venues].sort((a,b)=>(BANK[b]?.[vs]??-1)-(BANK[a]?.[vs]??-1)); // 数字のない場は最後
+  $("#vn-pick").innerHTML=`<h2>競輪場を選ぶ</h2>
+    <div class="seg" id="vn-sort" role="group" aria-label="並べかえ">${VSORTS.map(([k,l])=>`<button type="button" data-vs="${k}" class="${vs===k?"on":""}" aria-pressed="${vs===k}">${l}</button>`).join("")}</div>
+    <div class="muted">下の小さい数字は 周長・${vs==="c"?"カント":"みなし直線"}。★＝グレード（9車）の結果あり</div><div class="vgrid">${vlist.map(v=>`<button class="${v===cur?"on":""}" data-v="${esc(v)}">${esc(v)}${has9.has(v)?"<sup>★</sup>":""}<small>${bankOf(v).replace("m","")}${BANK[v]?"・"+(vs==="c"?BANK[v].cd:BANK[v].s.toFixed(1)+"m"):""}</small></button>`).join("")}</div>`;
+  $("#vn-pick").onclick=e=>{const s=e.target.closest("button[data-vs]");if(s){store.set("vsort",s.dataset.vs);showVenue();return}
+    const b=e.target.closest("button[data-v]");if(!b)return;store.set("venue",b.dataset.v);Promise.resolve(showVenue()).then(()=>{const c=$("#vn-body .card");if(c)c.scrollIntoView({behavior:"smooth",block:"start"})})};
   if(!cur){$("#vn-body").innerHTML="";return}
   const kind=store.get("vkind","F1")==="G"?"G":"F1",K9=kind==="G";
   const bank=bankOf(cur);const base={cls,kind};
@@ -1823,6 +1860,7 @@ async function showVenue(){
   const memo=venueMemo(cur);const ro=!MY.tok;
   const cmp=(label,k,fmt=pc)=>{const d=(V[k]!=null&&B[k]!=null&&fmt===pc)?V[k]-B[k]:0;return `<tr><td>${label}</td><td class="n"><span class="${Math.abs(d)>=8?(d>0?"up":"down"):""}">${fmt(V[k])}</span></td><td class="n">${fmt(B[k])}</td></tr>`};
   let h=`<div class="card"><div class="chips"><h2>${esc(cur)}</h2><span class="chip">${bank}</span></div>
+    ${bankBoxHTML(cur)}
     <h3>特徴（まとめ）</h3><textarea class="ed" id="vn-memo" data-keep="vnm-${esc(cur)}" placeholder="${ro?"まだ特徴が書かれていません":"例：直線が長く差しが届く（上書きしていきます）"}"${ro?" disabled":""}>${esc(dv("vnm-"+cur,memo))}</textarea>
     <div class="edrow"><button class="btn fill" id="vn-save"${ro?" disabled":""}>特徴を保存</button><span class="msg" id="vn-msg">${ro?`書き込むには <a href="#settings">設定</a> で合言葉を貼ってください`:""}</span></div>
     <div id="vn-notes">${venueNotesHTML(cur)}</div>
