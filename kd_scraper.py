@@ -56,6 +56,30 @@ def nfkc(s: str) -> str:
     return re.sub(r"\s+", " ", unicodedata.normalize("NFKC", s or "")).strip()
 
 
+# ---------------------------------------------------------------- メンテナンス中は予備（ウィンチケット）へ
+_down: bool | None = None
+
+
+def down() -> bool:
+    """Kドリームスがメンテナンス中（または読めない）なら True。1回の実行で1度だけ確かめる。
+    メンテナンス中は「DERUCA」の題のページが 200 で返ってくる。環境変数 KD_SOURCE=wt で予備を試せる"""
+    global _down
+    if _down is None:
+        import os
+        if os.environ.get("KD_SOURCE") == "wt":
+            _down = True
+        else:
+            try:
+                r = _session.get(f"{BASE}/", timeout=20)
+                r.encoding = "utf-8"
+                _down = r.status_code >= 500 or "<title>DERUCA</title>" in (r.text or "")[:3000]
+            except requests.RequestException:
+                _down = True
+        if _down:
+            print("Kドリームスがメンテナンス中のため、予備のウィンチケットから取得します")
+    return _down
+
+
 # ---------------------------------------------------------------- 日付一覧
 @dataclass
 class MeetingDay:
@@ -68,6 +92,13 @@ class MeetingDay:
 
 def list_day(d: date, kind: str = "raceresult") -> list[MeetingDay]:
     """kind = raceresult（結果）/ racecard（出走表）"""
+    if down():  # 予備も読めないときは空にして、ページの書き出しは続ける
+        import wt_scraper
+        try:
+            return wt_scraper.list_day(d, kind)
+        except Exception as e:
+            print(f"予備のウィンチケットも読めませんでした {d}: {e}")
+            return []
     html = fetch(f"{BASE}/{kind}/{d:%Y/%m/%d}/")
     soup = BeautifulSoup(html, "lxml")
     out = []
@@ -95,6 +126,12 @@ def list_day(d: date, kind: str = "raceresult") -> list[MeetingDay]:
 
 def meeting_classes(slug: str, day_id: str, kind: str = "raceresult") -> dict[str, str]:
     """開催日ごとの一覧ページから {レースID: 種別名（例 'S級予選'）}。kind = raceresult / racecard"""
+    if down():
+        import wt_scraper
+        try:
+            return wt_scraper.meeting_classes(slug, day_id, kind)
+        except Exception:
+            return {}
     html = fetch(f"{BASE}/{slug}/{kind}/{day_id}/")
     soup = BeautifulSoup(html, "lxml")
     out = {}
@@ -150,10 +187,12 @@ class Race:
     payouts: dict = field(default_factory=dict)            # {"3連単": {"combo": "7-2-6", "yen": 79720, "pop": 163}, ...}
     has_result: bool = False
     bank: int | None = None  # 周長（m）
+    src: str = ""            # 取得元。"" = Kドリームス、"wt" = 予備のウィンチケット（wt_scraper）
+    src_url: str = ""        # 予備から取ったときのレースのページ
 
     @property
     def url(self) -> str:
-        return f"{BASE}/{self.venue_slug}/racedetail/{self.race_id}/?pageType=result"
+        return self.src_url or f"{BASE}/{self.venue_slug}/racedetail/{self.race_id}/?pageType=result"
 
     def to_dict(self) -> dict:
         d = asdict(self)
@@ -349,6 +388,9 @@ def parse_race(html: str, race_id: str, venue_slug: str) -> Race | None:
 
 
 def fetch_race(race_id: str, venue_slug: str, result: bool = True) -> Race | None:
+    if down():
+        import wt_scraper
+        return wt_scraper.fetch_race(race_id, venue_slug, result)
     url = f"{BASE}/{venue_slug}/racedetail/{race_id}/"
     if result:
         url += "?pageType=result"
