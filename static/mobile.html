@@ -347,6 +347,8 @@ button.sv{cursor:pointer;background:none;font-size:.78rem;padding:0}button.sv.of
 .gupd .st{flex:1 1 12em}
 .fupd{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:.78rem}.fupd .st{flex:1 1 12em}.fupd .st.ng{color:var(--hot);font-weight:700}.fupd .st.ok{color:var(--accent);font-weight:700}.fupd .st.wt{color:var(--warn);font-weight:700}.fupd{min-height:56px}.fupd .btn{min-height:40px;font-size:.85rem}
 #ftoast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(58px + env(safe-area-inset-bottom,0px));z-index:30;background:var(--accent);color:var(--panel);font-weight:700;font-size:.85rem;border-radius:99px;padding:8px 16px;box-shadow:0 2px 10px #0004;max-width:calc(100% - 24px)}#ftoast.ng{background:var(--hot)}#fupd:empty{display:none}
+.srcnote{border:1px solid var(--warn);border-radius:8px;padding:8px 10px;margin:8px 0;font-size:.8rem;background:var(--panel)}.srcnote b{color:var(--warn)}.srcnote p{margin:3px 0 0}#srcnote:empty{display:none}
+.srctag{display:inline-block;margin-left:6px;padding:0 6px;border:1px solid var(--warn);border-radius:6px;color:var(--warn);font-size:.7rem;font-weight:700;vertical-align:middle}
 .gupd .st{font-size:.8rem;font-weight:700}.gupd .st.ng{color:var(--hot)}
 .gprev{font-size:.74rem;color:var(--muted);overflow-wrap:anywhere}.gprev b{color:var(--ink);font-weight:400}
 .gbd{font-size:.74rem;font-weight:700;border-radius:4px;padding:0 5px;background:var(--hot-soft);color:var(--hot)}
@@ -407,6 +409,7 @@ dl.gl dt{font-weight:700;white-space:nowrap}dl.gl dd{margin:0;color:var(--muted)
       <div class="tabs" id="days"></div>
       <div class="scroll" id="venues"></div>
       <div id="fupd"></div>
+      <div id="srcnote"></div>
       <div class="rgrid" id="races"></div>
       <div id="race"></div>
       <div class="card manual" id="manual" hidden></div>
@@ -1065,7 +1068,7 @@ function dayLabel(d,i){const [y,m,dd]=d.split("-");return `${i===0?"今日":i===
 async function showToday(){
   $("#days").innerHTML=META.days.map((d,i)=>`<button class="${i===st.day?"on":""}" data-i="${i}">${dayLabel(d,i)}</button>`).join("");
   $("#rr").innerHTML="";$("#stick").hidden=true;
-  $("#today").classList.toggle("gmode",!!st.grade);fUpdDraw();
+  $("#today").classList.toggle("gmode",!!st.grade);fUpdDraw();$("#srcnote").innerHTML="";
   if(st.grade&&(META.grades||[]).some(g=>g.id===st.grade&&gShown(g))){let D0=DAYS[META.days[st.day]];if(!D0){try{D0=await loadDay(st.day)}catch(e){}} /* 読み直しの後などで未読みのときも、F1の競輪場ボタンを出す */$("#venues").innerHTML=gradePills()+venuePills(D0);$("#races").innerHTML="";$("#manual").hidden=true;$("#pcbar").hidden=true;return showGrade(st.grade)}
   st.grade=null;$("#today").classList.remove("gmode");fUpdDraw();if(META.pc)$("#pcbar").hidden=false;
   if(META.pc&&!DAYS[META.days[st.day]])$("#race").innerHTML=`<div class="card empty">読み込み中…（このPCで分析するときは1〜3分かかります）</div>`;
@@ -1075,6 +1078,7 @@ async function showToday(){
   if(st.want){const i=D.venues.findIndex(v=>v.venue===st.want);if(i>=0)st.venue=i;st.want=null} /* 日を替えても同じ競輪場があればそこを開く */
   if(st.venue>=D.venues.length)st.venue=0;
   $("#venues").innerHTML=gradePills()+venuePills(D);
+  $("#srcnote").innerHTML=D.src?srcNoteHTML("この日の出走表"):""; /* 予備（ウィンチケット）から取った日だけ知らせる */
   {const c=$("#venues"),on=$("#venues .on");if(on)c.scrollLeft+=on.getBoundingClientRect().left-c.getBoundingClientRect().left-(c.clientWidth-on.offsetWidth)/2} /* 選んでいる競輪場のボタンを見える位置に（横だけ動かす） */
   const V=D.venues[st.venue];
   if(st.race>=V.races.length)st.race=0;
@@ -1179,7 +1183,7 @@ function showRace(D,V,R){
   const shape=R.lines.map(l=>l.length).sort((a,b)=>b-a).join("-");
   const sIdx=st.s==="n"?null:+st.s,bIdx=sbB(R);
   let h=`<div class="card">
-    <div style="display:flex;align-items:baseline;gap:8px"><h2>${esc(V.venue)} ${R.no}R ${esc(R.cat)}</h2><span style="margin-left:auto"></span>${META.pc&&R.rid&&!R.manual?`<button class="btn" id="pc-rebuild">最新の並びで作り直す</button>`:""}${R.manual?`<button class="btn" id="pc-unmanual">手入力をやめる</button>`:""}${R.url?`<a class="muted" href="${R.url}" target="_blank" rel="noopener" style="color:var(--accent)">出走表</a>`:""}</div>
+    <div style="display:flex;align-items:baseline;gap:8px"><h2>${esc(V.venue)} ${R.no}R ${esc(R.cat)}${R.src?`<span class="srctag" title="予備のウィンチケットから取得">予備</span>`:""}</h2><span style="margin-left:auto"></span>${META.pc&&R.rid&&!R.manual?`<button class="btn" id="pc-rebuild">最新の並びで作り直す</button>`:""}${R.manual?`<button class="btn" id="pc-unmanual">手入力をやめる</button>`:""}${R.url?`<a class="muted" href="${R.url}" target="_blank" rel="noopener" style="color:var(--accent)">出走表</a>`:""}</div>
     <div class="chips"><span class="chip">${V.bank}</span><span class="chip">${esc(R.cls)}</span><span class="chip">${esc(R.category)}</span>${R.type?`<span class="chip">${esc(R.type.includes("(")?R.type:R.type+" "+shape)}</span>`:""}${low?`<span class="chip hot">最低得点 ${R.riders.filter(r=>r.score===low).map(r=>r.car+"番").join("")}</span>`:""}</div>${doukiHTML(R)}`;
   if(R.res)h+=`<button class="tog ${st.same?"on":""}" id="tog-same"><span class="sw"></span>同じ種別（${esc(R.category)}）だけで照合</button>`;
   if(R.lines.length){
@@ -1516,6 +1520,8 @@ async function gUpdPoll(){if(GUPD.state!=="run")return;const mins=Math.floor((Da
 /* 「出走表と結果を更新」（当日予想・F1）：GitHub Actions の「毎日の更新」（.github/workflows/update.yml）を動かして、終わったら新しいデータを読み直す。
    自動の更新と同じこと（結果の取り込み・今日と明日の出走表・前日タイム・グレード・ページの書き出し）をする。合言葉に Actions の Read and write が要る */
 const FUPD={state:"",msg:"",t0:0,timer:null,link:""};
+/* Kドリームスがメンテナンス中で、予備のウィンチケットから取ったときの知らせ（日のデータ・グレード開催の src が "wt"） */
+function srcNoteHTML(what){return `<div class="srcnote" role="note"><b>予備のデータ（ウィンチケット）を表示中</b><p>Kドリームスがメンテナンス中のため、${what}はウィンチケットから。印はウィンチケットのAI予想（◎○▲△だけ）</p></div>`}
 function fUpdHTML(){if(!META||META.pc||st.grade)return "";
   if(!MY.tok)return `<div class="fupd"><span class="muted">出走表・結果は ${esc(META.updated)} のもの。すぐ更新するボタンは、<a href="#settings">設定</a>で合言葉を貼ると使えます</span></div>`;
   const busy=FUPD.state==="run",c=FUPD.state==="ng"?" ng":FUPD.state==="ok"?" ok":busy?" wt":"";
@@ -1636,7 +1642,7 @@ async function showGrade(id){
   const avail=new Set(G.races.map(r=>r.day));
   if(!s.dk){const dn=G.days.findIndex(d=>d.date===t)+1;s.dk=dn>0&&avail.has(dn)?"d"+dn:(avail.size?"d"+Math.max(...avail):"pre")}
   const ro=!MY.tok;
-  let h=`<div class="card" id="grade-view"><div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><h2><span class="gb">${esc(G.grade)}</span>${esc(G.title)}</h2><span class="muted">${esc(G.venue)} ${esc(G.bank||"")} ・ ${G.days.length}日間</span><span class="nstat"></span></div>
+  let h=`<div class="card" id="grade-view"><div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><h2><span class="gb">${esc(G.grade)}</span>${esc(G.title)}</h2><span class="muted">${esc(G.venue)} ${esc(G.bank||"")} ・ ${G.days.length}日間</span><span class="nstat"></span></div>${G.src?srcNoteHTML("この開催の出走表（一部）"):""}
     <div class="gdays">${[["pre","事前評価",""],...G.days.map(d=>["d"+d.no,d.label,md(d.date)])].map(([k,l,dt])=>{const dis=k!=="pre"&&!avail.has(+k.slice(1));return `<button data-gday="${k}" class="${s.dk===k?"on":""}"${dis?" disabled":""}>${l}${dt===md(t)?"（今日）":""}<small>${dt||"開催前"}${dis?"・まだ":""}</small></button>`}).join("")}${G.points?`<button data-gday="pts" class="${s.dk==="pts"?"on":""}">累計ポイント<small>一次予選</small></button>`:""}<button data-gday="list" class="${s.dk==="list"?"on":""}">評価一覧<small>全員×日</small></button></div>`;
   if(ro)h+=`<div class="muted">評価を入れるには <a href="#settings">設定</a> で合言葉を貼ってください</div>`;
   h+=gUpdHTML();
