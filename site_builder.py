@@ -146,6 +146,26 @@ def time_marks(item: dict, rid: str, idx: dict) -> dict:
     return out
 
 
+def meet_hist(item: dict, rid: str, idx: dict) -> dict:
+    """出走表の選手ごとの、この開催の前の日までの着（左から古い順）。{車番: [{r: 着, c: 種別, d: 何日目, t: 上がりタイム}]}"""
+    if len(rid) < 12 or not rid[10:12].isdigit():
+        return {}
+    day = int(rid[10:12])
+    nm = lambda s: "".join(str(s or "").split())
+    races = sorted((r for r in idx.get(rid[:10], []) if int(r["race_id"][10:12]) < day), key=lambda r: r["race_id"][10:])
+    out = {}
+    for x in item["riders"]:
+        hs = []
+        for r in races:
+            y = next((y for y in r["riders"] if an.rider_key(y) == x.get("key") or nm(y.get("name")) == nm(x.get("name"))), None)
+            rk = str((y or {}).get("rank_text") or (y or {}).get("rank") or "").strip()
+            if rk:
+                hs.append(dict(r=rk, c=r.get("category_raw", ""), d=int(r["race_id"][10:12]), t=str((y or {}).get("agari") or "").strip()))
+        if hs:
+            out[str(x["car"])] = hs
+    return out
+
+
 def build_day(ds: list[dict], d: date, log=print, races_raw: dict | None = None) -> dict:
     venues = []
     refs: dict = {}
@@ -173,6 +193,7 @@ def build_day(ds: list[dict], d: date, log=print, races_raw: dict | None = None)
             item = item_from_race(ds, refs, r, md.venue)
             item["rid"], item["slug"] = rid, md.venue_slug
             item["tm"] = time_marks(item, rid, idx)  # 前日（当日）の着・タイム
+            item["hist"] = meet_hist(item, rid, idx)  # この開催の前の日までの着（グレードの出走表と同じ形で出す）
             if r.src:  # 予備（ウィンチケット）から取ったレース。ページで知らせと「予備」の印を出す
                 item["src"] = r.src
             races.append(item)
@@ -281,7 +302,8 @@ def build_site(ds: list[dict], days: list[date], out: Path = ROOT / "site", log=
     if days:  # メモタブ用：前日のレース一覧（F1・グレード）。今日の分はページが当日予想とグレードのデータから作る
         y = (days[0] - timedelta(days=1)).isoformat()
         dump(out / "data" / "recent.json", dict(date=y, races=[
-            dict(kind=memo_kind(d.get("grade")), venue=d["venue"], no=d["race_no"], cat=d["category"], rid=d["id"])
+            dict(kind=memo_kind(d.get("grade")), venue=d["venue"], no=d["race_no"], cat=d["category"], rid=d["id"],
+                 ls="-".join(str(n) for n in sorted((l["size"] for l in d["L"] if l["size"]), reverse=True)))  # ライン構成（反省の集計用）
             for d in sorted((x for x in ds if x["date"] == y and memo_kind(x.get("grade"))), key=lambda x: (an.venue_order(x["venue"]), x["race_no"]))]))
     if races_raw is not None:
         build_riders(ds, races_raw, out)
