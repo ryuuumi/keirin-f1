@@ -51,6 +51,11 @@ def main():
             start = min(start, date.fromisoformat(wt))
             print(f"予備から取った {wt} 以降のレースを Kドリームスから取り直します")
         store.collect(start, today, con, grades=("F1", "G"), log=print, deadline=deadline)
+        try:  # 次の特別競輪（GP・GⅠ）を探す。失敗しても毎日の更新は止めない
+            import special
+            special.update(today)
+        except Exception as e:
+            print(f"特別競輪の確認でエラー：{e}")
         days = sorted({r["date"] for r in store.load_races(con) if r["date"] >= start.isoformat()})
         store.dump_jsonl(con, set(days))
         print(f"{store.progress.added} レース追加")
@@ -65,6 +70,11 @@ def main():
         enriched = store.enrich_missing(con, deadline=time.time() + a.minutes * 30)
         store.dump_jsonl(con, enriched)
         before = {r["race_id"] for r in store.load_races(con)}
+        try:  # 特別競輪の場の5年分を先に（残り時間の半分まで）。終わればすぐ次へ
+            import special
+            special.collect_past(con, today, time.time() + (deadline - time.time()) / 2)
+        except Exception as e:
+            print(f"特別競輪の場のさかのぼりでエラー：{e}")
         if kd.down():  # 過去のレースは予備（ウィンチケット）からは取らない（印が記者の印にならないため）。戻ってから続ける
             print("Kドリームスがメンテナンス中のため、さかのぼりはお休みします")
             since = end + timedelta(days=1)
@@ -109,6 +119,11 @@ def main():
         ds = an.derive_all(raw)  # F1 とグレード（9車）の両方。当日予想の照合は F1 だけを使う（site_builder.race_item）
         site_builder.build_site(ds, [today, today + timedelta(days=1)], races_raw={r["race_id"]: r for r in raw})
         print("ページを書き出しました")
+        try:
+            import special
+            special.write_site(site_builder.ROOT / "site", ds, {r["race_id"]: r for r in raw})
+        except Exception as e:
+            print(f"特別競輪のデータでエラー：{e}")
         # グレード開催（4日制以上のG1・G2・G3）。F1 の分析とは別に grade/ に保存する。失敗してもページの公開は止めない
         try:
             import grade
