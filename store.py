@@ -42,8 +42,20 @@ def load_races(con, only_result=True) -> list[dict]:
 
 
 def known_ids(con) -> set[str]:
+    """取り込み済みのレース。予備（ウィンチケット）から取ったレースは、Kドリームスが戻っていれば
+    取り直す（印をアオケイ記者の印にそろえるため）ので、そのときは含めない"""
     with _lock:
-        return {r[0] for r in con.execute("SELECT race_id FROM races WHERE has_result=1")}
+        rows = con.execute("SELECT race_id, data FROM races WHERE has_result=1").fetchall()
+    if kd.down():
+        return {r[0] for r in rows}
+    return {r[0] for r in rows if '"src": "wt"' not in r[1]}
+
+
+def wt_first_day(con) -> str | None:
+    """予備（ウィンチケット）から取ったレースのうち、いちばん古い日"""
+    with _lock:
+        rows = con.execute("SELECT date, data FROM races WHERE data LIKE '%\"src\": \"wt\"%'").fetchall()
+    return min((r[0] for r in rows), default=None)
 
 
 def race_count(con) -> int:
@@ -149,6 +161,9 @@ def collect(start: date, end: date, con=None, grades=("F1",), log=print, deadlin
     import time as _t
     con = con or connect()
     have = known_ids(con)
+    with _lock:  # 予備（ウィンチケット）から取ったレース（Kドリームスが戻っていれば取り直す）
+        wt_old = {} if kd.down() else {r[0]: json.loads(r[1]) for r in con.execute(
+            "SELECT race_id, data FROM races WHERE data LIKE '%\"src\": \"wt\"%'")}
     progress.running, progress.added, progress.error = True, 0, ""
     try:
         days = [start + timedelta(days=i) for i in range((end - start).days + 1)]
@@ -189,6 +204,11 @@ def collect(start: date, end: date, con=None, grades=("F1",), log=print, deadlin
                     skip_meet.add(rid[:14])
                     r = None
                 if r and r.has_result:
+                    old = wt_old.get(rid)
+                    if old and not r.src:  # 予備から取ったレースを取り直すとき：回数は同じ値なので前のを使う
+                        prev = {x["car"]: x.get("nk") for x in old["riders"]}
+                        for x in r.riders:
+                            x.nk = x.nk or prev.get(x.car)
                     nk.enrich(r)
                     save_race(con, r)
                     progress.added += 1
