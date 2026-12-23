@@ -13,6 +13,7 @@ import time
 from datetime import date, datetime, timedelta, timezone
 
 import analysis as an
+import kd_scraper as kd
 import site_builder
 import store
 
@@ -44,6 +45,11 @@ def main():
     if a.mode == "daily":
         last = store.last_day(con)
         start = date.fromisoformat(last) - timedelta(days=1) if last else today - timedelta(days=7)
+        # 予備（ウィンチケット）から取った日は、Kドリームスが戻ったら取り直す（30日前まで）
+        wt = store.wt_first_day(con)
+        if wt and not kd.down() and date.fromisoformat(wt) >= today - timedelta(days=30):
+            start = min(start, date.fromisoformat(wt))
+            print(f"予備から取った {wt} 以降のレースを Kドリームスから取り直します")
         store.collect(start, today, con, grades=("F1", "G"), log=print, deadline=deadline)
         days = sorted({r["date"] for r in store.load_races(con) if r["date"] >= start.isoformat()})
         store.dump_jsonl(con, set(days))
@@ -59,6 +65,10 @@ def main():
         enriched = store.enrich_missing(con, deadline=time.time() + a.minutes * 30)
         store.dump_jsonl(con, enriched)
         before = {r["race_id"] for r in store.load_races(con)}
+        if kd.down():  # 過去のレースは予備（ウィンチケット）からは取らない（印が記者の印にならないため）。戻ってから続ける
+            print("Kドリームスがメンテナンス中のため、さかのぼりはお休みします")
+            since = end + timedelta(days=1)
+            deadline = time.time()
         if end < since:
             print("F1 は、さかのぼる日はもうありません")
         # グレード開催（9車立て）は F1 とは別に、どこまでさかのぼったかを races/grade_backfill.json に残す
