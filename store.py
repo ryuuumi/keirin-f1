@@ -154,8 +154,8 @@ class Progress:
 progress = Progress()
 
 
-def collect(start: date, end: date, con=None, grades=("F1",), log=print, deadline=None, newest_first=False):
-    """start〜end の結果を取得して保存。取得済みのレースは飛ばす。
+def collect(start: date, end: date, con=None, grades=("F1",), log=print, deadline=None, newest_first=False, venues=None):
+    """start〜end の結果を取得して保存。取得済みのレースは飛ばす。venues（Kドリームスの場の slug の集合）を渡すとその場だけ。
     grades に "G" を入れると、グレード開催（開催一覧で F1・F2 以外の行。読んだレースの格が G1・G2・G3・GP のもの）も取る。
     deadline（time.time() の値）を過ぎたらそこで止める。"""
     import time as _t
@@ -176,6 +176,8 @@ def collect(start: date, end: date, con=None, grades=("F1",), log=print, deadlin
             progress.message = f"{d:%Y/%m/%d} の開催を確認中（{i + 1}/{len(days)}日）"
             for md in kd.list_day(d, "raceresult"):
                 if md.grade not in grades and not ("G" in grades and md.grade == "other"):
+                    continue
+                if venues and md.venue_slug not in venues:
                     continue
                 todo = [rid for rid in md.race_ids if rid not in have]
                 if not todo:
