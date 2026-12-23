@@ -131,7 +131,9 @@ def api_race():
     refs = {}
     item = sb.item_from_race(STATE["ds"], refs, r, venue)
     item["rid"], item["slug"] = rid, slug
-    item["tm"] = sb.time_marks(item, rid, sb.meet_index(STATE.get("raw")))
+    idx = sb.meet_index(STATE.get("raw"))
+    item["tm"] = sb.time_marks(item, rid, idx)
+    item["hist"] = sb.meet_hist(item, rid, idx)
     return jsonify(item=item, refs=refs)
 
 
