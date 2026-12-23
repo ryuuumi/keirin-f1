@@ -164,8 +164,19 @@ input[type=search]{width:100%;padding:8px 10px;font-size:16px}
 .bottom{position:fixed;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom,0px);z-index:10}
 .bottom div{max-width:480px;flex:1;display:flex}
 .bottom a{flex:1;text-align:center;padding:12px 0;font-weight:700;color:var(--muted);font-size:.85rem;text-decoration:none;white-space:nowrap}
-@media (max-width:420px){.bottom a{font-size:.74rem;letter-spacing:-.02em}} /* 7つ並ぶので、スマホでは「当日予想」が折り返さないよう少し小さく */
+@media (max-width:420px){.bottom a{font-size:.7rem;letter-spacing:-.04em}} /* 7つ並ぶので、スマホでは「当日予想」が折り返さないよう少し小さく */
 .bottom a.on{color:var(--accent)}
+.sphero{border-left:4px solid var(--hot)}.spkv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:0;font-size:.86rem}.spkv dt{color:var(--muted)}.spkv dd{margin:0;font-weight:700}
+.kseg{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}.kseg button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:10px;padding:8px 4px;font:inherit;font-weight:700;font-size:.8rem;cursor:pointer;line-height:1.3}
+.kseg button b{display:block;font-size:1.15rem;font-family:var(--f-num)}.kseg button small{color:var(--muted);font-weight:400;font-size:.68rem}.kseg button.on{border-color:var(--hot);background:var(--hot-soft)}
+.kcat{display:flex;gap:6px;flex-wrap:wrap}.kr .nw{white-space:nowrap}.kcat button{font:inherit;font-size:.76rem;border:1px solid var(--line);border-radius:99px;padding:4px 12px;min-height:36px;background:var(--panel);color:var(--ink);cursor:pointer}.kcat button.on{background:var(--accent);color:var(--panel);border-color:var(--accent)}
+.kr{border-top:1px solid var(--line);padding:8px 0;display:flex;flex-direction:column;gap:4px}.kr .h{font-size:.8rem}.kr .h b{font-size:.88rem}.kr .lab{font-size:.68rem;color:var(--muted)}
+.kl{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.kl .lg{display:inline-flex;gap:1px;padding:2px;border:1px solid var(--line);border-radius:5px}.kl .car.me{outline:2px solid var(--hot);outline-offset:1px}
+.kt{display:flex;gap:4px 10px;flex-wrap:wrap;align-items:center;font-size:.8rem}.kt .kti{display:inline-flex;gap:3px;align-items:center}.kt .p{font-size:.7rem;color:var(--muted)}.kt .p.hl{color:var(--hot);font-weight:700}.kt .yen.hl{color:var(--hot);font-weight:700}
+.ent summary{font-size:.78rem;color:var(--accent);cursor:pointer;min-height:30px;display:flex;align-items:center}.ent table{width:100%;border-collapse:collapse;font-size:.76rem}.ent th{font-size:.66rem;color:var(--muted);font-weight:400;text-align:left;padding:2px}.ent td{border-top:1px solid var(--line);padding:3px 2px;white-space:nowrap}.ent tr.tp td{background:var(--hot-soft)}
+.hpd{width:100%;border-collapse:collapse;font-size:.8rem}.hpd th{font-size:.68rem;color:var(--muted);font-weight:400;text-align:left;padding:3px}.hpd td{border-top:1px solid var(--line);padding:5px 3px}.hpd .bw{width:35%}.hpd .bw span{display:block;height:10px;border-radius:3px;background:var(--hot)}
+.spm{margin:4px 0 0;padding-left:1.2em;font-size:.84rem}.spm li{margin:2px 0}.spgl{font-size:.78rem}
+.spbar{height:10px;border-radius:5px;background:var(--line);overflow:hidden}.spbar b{display:block;height:100%;background:var(--accent)}
 section[hidden],[hidden]{display:none!important}
 .stick{position:sticky;top:env(safe-area-inset-top,0px);z-index:8;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 10px;display:flex;align-items:center;gap:8px;box-shadow:0 2px 10px #0002}
 .stick[hidden]{display:none}
@@ -457,6 +468,7 @@ dl.gl dt{font-weight:700;white-space:nowrap}dl.gl dd{margin:0;color:var(--muted)
     </div>
   </section>
 
+  <section id="special" hidden><div id="sp-body"></div></section>
   <section id="hansei" hidden><div id="hs-body"></div></section>
 
   <section id="settings" hidden>
@@ -493,7 +505,7 @@ dl.gl dt{font-weight:700;white-space:nowrap}dl.gl dd{margin:0;color:var(--muted)
   </section>
 </div>
 <div id="sheet"></div>
-<nav class="bottom"><div><a href="#today">当日予想</a><a href="#trend">傾向</a><a href="#venue">競輪場</a><a href="#riders">選手</a><a href="#hansei">反省</a><a href="#settings">設定</a></div></nav>
+<nav class="bottom"><div><a href="#today">当日予想</a><a href="#trend">傾向</a><a href="#venue">競輪場</a><a href="#riders">選手</a><a href="#special">特別競輪</a><a href="#hansei">反省</a><a href="#settings">設定</a></div></nav>
 
 <script>
 const $=s=>document.querySelector(s);
@@ -1136,13 +1148,85 @@ $("#tok-del").onclick=()=>{const b=$("#tok-del");
 $("#sync").onclick=()=>{location.hash="#settings"};
 function rerender(){const v=location.hash.slice(1);if(st.grade&&$("#grade-view"))showGrade(st.grade);if(v==="venue")showVenue();else if(v==="riders")showRiders();else if(v==="hansei")showHansei();fUpdDraw();drawRaceNotes();f1Checks();drawRaceHs();const k=$("#sheet").dataset.key;if(k&&$("#sheet .sheet"))openRider(k,SHEET_TODAY,true)}
 
+/* ---------- 特別競輪（次のGP・GⅠの予習） ----------
+  data/special.json（毎日の更新が書く）：next＝次の特別競輪、past＝その場の5年分のさかのぼりの進み具合。
+  9車の結果は trend.json のグレード（9車）から、その場・5年分を取り出す。ここから下の中身は依頼で足していく */
+let SPECIAL;
+const ymdD=s=>new Date(+s.slice(0,4),+s.slice(4,6)-1,+s.slice(6,8));
+const mdW=s=>{const d=ymdD(s);return `${d.getMonth()+1}/${d.getDate()}（${"日月火水木金土"[d.getDay()]}）`};
+async function showSpecial(){const box=$("#sp-body");
+  if(SPECIAL===undefined){box.innerHTML=`<div class="card empty">読み込み中…</div>`;try{SPECIAL=await getJSON("data/special.json")}catch(e){SPECIAL=null}}
+  if(!SPECIAL){box.innerHTML=`<div class="card empty">次の特別競輪はまだ調べていません（毎日の更新のあとに出ます）</div>`;return}
+  const N=SPECIAL.next,P=SPECIAL.past||{},B=BANK[N.venue],t=new Date();t.setHours(0,0,0,0);
+  const left=Math.round((ymdD(N.start)-t)/864e5),end=Math.round((ymdD(N.end)-t)/864e5),days=Math.round((ymdD(N.end)-ymdD(N.start))/864e5)+1;
+  let h=`<div class="card sphero"><div class="muted">次回の特別競輪</div><h2>${esc(N.name)}（${esc(N.grade)}）</h2>
+    <dl class="spkv"><dt>場所</dt><dd>${esc(N.venue)}${B?`<br><span class="muted">${B.b}m・みなし直線 ${B.s.toFixed(1)}m・カント ${esc(B.cd)}</span>`:""}</dd>
+    <dt>日程</dt><dd>${mdW(N.start)}〜${mdW(N.end)} ${days}日間</dd><dt>${left>0?"あと":"いま"}</dt><dd>${left>0?left+"日":end>=0?"開催中":"終わりました（次の更新で次の特別競輪に切り替わります）"}</dd></dl>
+    <div class="muted">次の特別競輪（GP・GⅠ）は、終わると自動で切り替わります。<a href="#venue" data-govenue="${esc(N.venue)}" data-spvn="1">${esc(N.venue)}の特徴・短評を見る</a></div></div>`;
+  await loadTrend();const I=TREND.ix,since=P.since||"",base={cls:"S級",kind:"G"};
+  const vr=filterRows({...base,venue:N.venue}).filter(r=>r[I.date]>=since),all=filterRows(base),V=venueMetrics(vr),A=venueMetrics(all);
+  const ym=s=>s?`${s.slice(0,4)}/${s.slice(4,6)}`:"",ms=P.meetings||[];
+  const mlist=ms.length?`<ul class="spm">${ms.map(m=>`<li><b>${ym(m.start)}</b> ${esc(m.name||"")}${m.grade?`（${esc(m.grade)}）`:""}${m.done?"":` <span class="muted">…集めている最中</span>`}</li>`).join("")}</ul>`:"";
+  const head=P.total==null?`<div class="muted">${esc(P.venue||N.venue)}で開かれた開催を調べるところです（過去データの取り込みが動くと始まります）</div>`
+    :!P.total?`<div class="muted">この5年に${esc(N.venue)}で開かれたグレード開催はありません</div>`
+    :`<div class="muted">この5年に${esc(N.venue)}で開かれたグレード開催は<b>${P.total}回</b>${P.done<P.total?`（${P.done}回分を取り込み済み。残りは過去データの取り込みで集め、毎日の更新のあとに数字が増えます）`:"（すべて取り込み済み）"}：</div>${P.done<P.total?`<div class="spbar" role="progressbar" aria-valuemin="0" aria-valuemax="${P.total}" aria-valuenow="${P.done}"><b style="width:${Math.round(P.done/P.total*100)}%"></b></div>`:""}${mlist}`;
+  const gpNote=N.grade==="GP"&&ms.length&&!ms.some(m=>m.grade==="GP")?`この5年に${esc(N.venue)}でGPシリーズは開かれていないので、下の表はGⅠ・GⅢなどの結果です。`:"";
+  const row=(l,k,f=pc)=>{const d=V[k]!=null&&A[k]!=null&&f===pc?V[k]-A[k]:null,c=vr.length>=30&&d!=null&&Math.abs(d)>=8?(d>0?"up":"down"):"";
+    return `<tr><td>${l}</td><td class="n"><span class="${c}">${f(V[k])}</span></td><td class="n">${f(A[k])}</td><td class="n"><span class="${c}">${d==null?"":(Math.round(d)>0?"+":Math.round(d)<0?"−":"±")+Math.abs(Math.round(d))}</span></td></tr>`};
+  const cg=[...groupBy(vr,r=>catGroup(r[I.cat]))].sort((a,b)=>catRank(a[0])-catRank(b[0])),big=cg.filter(([,v])=>v.length>=5),small=cg.filter(([,v])=>v.length<5);
+  const cell=(a,b)=>b?`${Math.round(100*a/b)}%<br><small>${a}/${b}</small>`:"—";
+  const crow=([k,v])=>{const s=v.filter(r=>r[I.s]),km=v.filter(r=>r[I.kim]);return `<tr><td>${esc(k)}</td><td class="n">${v.length}</td><td class="n">${cell(s.filter(r=>r[I.s_win]).length,s.length)}</td><td class="n">${cell(v.filter(r=>r[I.kim]==="差").length,v.length)}</td><td class="n">${cell(v.filter(r=>r[I.man]).length,v.length)}</td></tr>`};
+  h+=`<div class="card"><h2>${esc(N.venue)}の9車立て（過去5年）</h2>${head}
+    ${vr.length?`<div class="muted">取り込んだS級9車立ては<b>${vr.length.toLocaleString()}レース</b>。開催の格（GP・GⅠ・GⅡ・GⅢ）はまとめて数えています。${gpNote}</div>
+    <h3>全国のグレード（9車）とくらべて</h3><div class="tw"><table><thead><tr><th></th><th>${esc(N.venue)}</th><th>全国</th><th>差</th></tr></thead><tbody>
+      ${row("Sライン1着","s_win")}${row("Sライン3着内","s_top3")}${row("主導権","tsu")}${row("逃げ","nige")}${row("捲り","makuri")}${row("差し","sashi")}${row("万車券","man")}${row("3連単の中央値","tri",yen)}</tbody></table></div>
+    <div class="muted">差が8ポイント以上なら緑（多い）・赤（少ない）。色が無ければ、全国とほぼ同じです（30レース以上のとき）</div>
+    <h3>種別ごと</h3><div class="tw"><table><thead><tr><th>種別</th><th>件数</th><th>Sライン1着</th><th>差し</th><th>万車券</th></tr></thead><tbody>${big.map(crow).join("")}</tbody></table></div>
+    <div class="muted">小さい数字＝当てはまったレース／数えたレース。Sライン1着は、Sを取ったラインが分かったレースだけで数えます。負け戦＝一般・選抜・特選（GⅢは4日間なので多くなります）。${small.length?`5レース未満の種別（${small.map(([k,v])=>esc(k)+v.length+"件").join("・")}）は省いています。`:""}</div>
+    <dl class="gl spgl"><dt>Sライン</dt><dd>S（スタートで先頭を取った選手）がいるライン</dd><dt>主導権</dt><dd>最終バックを先頭で通過した選手（B）のラインが、Sのラインだった割合</dd><dt>全国</dt><dd>全部の場のグレード（9車）。こちらは1年分</dd></dl>`
+    :`<div class="muted">まだ${esc(N.venue)}の9車立ての結果がありません</div>`}</div>`;
+  h+=`<div id="sp-kim">${spKimHTML()}</div>`;
+  box.innerHTML=h}
+/* 決まり方でまとめる：番手-番手・3番手が確定板・逃げが1着・高配当。special.json の races（その場の5年分の1レースずつ）と nat（全国の数） */
+const SPK=Object.assign({k:"bb",cat:"",th:10000},store.get("spk",{}));
+const SP_TH=[[10000,"1万円以上"],[30000,"3万円以上"],[100000,"10万円以上"]];
+const SP_K=[["bb","番手-番手","1着・2着とも番手",r=>r.pos[0]==="番手"&&r.pos[1]==="番手"],["b3","3番手が確定板","3番手が3着まで",r=>r.pos.includes("3番手")],
+  ["ng","逃げが1着","決まり手が逃げ",r=>r.k==="逃"],["hp","高配当","3連単の配当が選んだ金額以上",r=>r.y>=SPK.th]];
+function spKimHTML(){const R=SPECIAL?.races,N=SPECIAL?.nat,V=SPECIAL?.next?.venue||"";if(!R||!R.length)return "";
+  const k=SP_K.find(x=>x[0]===SPK.k)||SP_K[0],hit=R.filter(k[3]),cats=[...new Set(hit.map(r=>r.cat))].sort((a,b)=>catRank(a)-catRank(b));
+  if(SPK.cat&&!cats.includes(SPK.cat))SPK.cat="";const xs=hit.filter(r=>!SPK.cat||r.cat===SPK.cat);
+  const natP=id=>{if(!N||!N.n)return "";const v=id==="hp"?N.hp?.[SPK.th]:N[id];return v==null?"":`全国 ${Math.round(v/N.n*100)}%`};
+  const hl=(r,i)=>(SPK.k==="bb"&&i<2)||(SPK.k==="b3"&&r.pos[i]==="3番手")||(SPK.k==="ng"&&i===0);
+  const nm=(r,c)=>(r.rs.find(x=>x[0]===c)||[])[1]||"";
+  let h=`<div class="card"><h2>決まり方でまとめる（${esc(V)}・9車）</h2>
+    <div class="muted">ボタンを押すと、当てはまるレースの一覧（新しい順）。番手＝ラインの2番目、3番手＝3番目、確定板＝3着まで、高配当＝3連単の配当が選んだ金額以上。並びのオレンジの枠＝3着までの選手</div>
+    <div class="kseg">${SP_K.map(([id,l,,f])=>{const n=R.filter(f).length;return `<button type="button" class="${id===k[0]?"on":""}" data-spk="${id}" aria-pressed="${id===k[0]}">${l}<b>${n}</b><small>${Math.round(n/R.length*100)}%${natP(id)?"（"+natP(id)+"）":""}</small></button>`}).join("")}</div>`;
+  if(k[0]==="hp"){const days=[...new Set(R.map(r=>r.day))].filter(Boolean).sort((a,b)=>a-b),rt=d=>{const a=R.filter(r=>r.day===d);return a.filter(r=>r.y>=SPK.th).length/a.length},mx=Math.max(.01,...days.map(rt));
+    h+=`<div class="kcat">${SP_TH.map(([v,l])=>`<button type="button" class="${SPK.th===v?"on":""}" data-spth="${v}" aria-pressed="${SPK.th===v}">${l}</button>`).join("")}</div>
+    <h3>何日目に出たか</h3><table class="hpd"><thead><tr><th>日</th><th>レース</th><th>高配当</th><th></th></tr></thead><tbody>${days.map(d=>{const a=R.filter(r=>r.day===d),n=a.filter(r=>r.y>=SPK.th).length,p=n/a.length;
+      return `<tr><td>${d}日目</td><td>${a.length}</td><td><b>${n}</b>（${Math.round(p*100)}%）</td><td class="bw"><span style="width:${Math.round(p/mx*100)}%"></span></td></tr>`}).join("")}</tbody></table>
+    <div class="muted">GⅠは6日間、GⅡ・GⅢは4日間、GPシリーズは3日間（4日目はGⅢなら最終日、GⅠなら途中の日）。割合＝その日目のレースのうち高配当だったレース</div>`}
+  h+=`<div class="muted">${esc(k[2])}：${R.length}レース中 <b>${hit.length}レース（${Math.round(hit.length/R.length*100)}%）</b>${natP(k[0])?"。"+natP(k[0])+"（全部の場のグレード9車・1年分）":""}</div>
+    <div class="kcat">${[["","すべて"+hit.length],...cats.map(c=>[c,c+hit.filter(r=>r.cat===c).length])].map(([v,l])=>`<button type="button" class="${SPK.cat===v?"on":""}" data-spc="${esc(v)}" aria-pressed="${SPK.cat===v}">${esc(l)}</button>`).join("")}</div>`;
+  h+=xs.slice(0,SPK.n||30).map(r=>`<div class="kr"><div class="h">${r.d.slice(0,4)}/${+r.d.slice(5,7)}/${+r.d.slice(8,10)} ${esc(r.m||"")} ${r.day?r.day+"日目":""} <b>${r.no}R ${esc(r.cat)}</b>${r.u?` <a class="nw" href="${esc(r.u)}" target="_blank" rel="noopener">レース結果</a>`:""}</div>
+    <div class="kl"><span class="lab">並び</span>${r.L.map(l=>`<span class="lg">${l.map(c=>car(c,"xs",r.top.includes(c))).join("")}</span>`).join("")}</div>
+    <div class="kt"><span class="lab">着順</span>${r.top.map((c,i)=>`<span class="kti">${car(c,"xs")}<b>${esc(nm(r,c))}</b><span class="p${hl(r,i)?" hl":""}">${esc(r.pos[i]||"")}</span></span>`).join("")}${r.k?`<span>決まり手 ${esc(r.k)}</span>`:""}<span class="${k[0]==="hp"?"yen hl":""}">3連単 ${r.y?r.y.toLocaleString()+"円":"—"}</span></div>
+    ${r.rs.length?`<details class="ent"><summary>出走表</summary><div class="tw"><table><thead><tr><th>車</th><th>選手</th><th>府県・期</th><th>級班</th><th>脚質</th><th>印</th><th>位置</th><th>着</th></tr></thead><tbody>${r.rs.map(x=>`<tr class="${r.top.includes(x[0])?"tp":""}"><td>${car(x[0],"xs")}</td><td>${esc(x[1])}</td><td>${esc(x[2])}${x[3]?" "+x[3]+"期":""}</td><td>${esc(x[4])}</td><td>${esc(x[5])}</td><td>${esc(x[6])}</td><td>${esc(x[8])}</td><td>${esc(x[7])}</td></tr>`).join("")}</tbody></table></div></details>`:""}</div>`).join("")||`<div class="muted">当てはまるレースはありません</div>`;
+  if(xs.length>(SPK.n||30))h+=`<button type="button" class="btn" data-spmore="1">もっと見る（あと${xs.length-(SPK.n||30)}レース）</button>`;
+  return h+`</div>`}
+document.addEventListener("click",e=>{const b=e.target.closest("#sp-kim button");if(!b)return;const d=b.dataset;
+  if(d.spk){SPK.k=d.spk;SPK.cat="";SPK.n=30}else if(d.spth){SPK.th=+d.spth;SPK.cat="";SPK.n=30}else if(d.spc!=null){SPK.cat=d.spc;SPK.n=30}else if(d.spmore){SPK.n=(SPK.n||30)+30}else return;
+  store.set("spk",{k:SPK.k,th:SPK.th});const y=scrollY;$("#sp-kim").innerHTML=spKimHTML();scrollTo(0,y)});
+// 「特徴・短評を見る」：競輪場タブを開いたら短評のところまで送る
+document.addEventListener("click",e=>{if(!e.target.closest("[data-spvn]"))return;setTimeout(()=>{const c=$("#vn-body .card");if(c)c.scrollIntoView({block:"start"})},500)});
+
 /* ---------- 画面切替 ---------- */
-const VIEWS=["today","trend","venue","riders","hansei","settings"];
+const VIEWS=["today","trend","venue","riders","special","hansei","settings"];
 function route(){const h=location.hash.slice(1);if(h==="memo"){location.replace("#hansei");return} /* 前のメモタブは反省タブにまとめた */const v=VIEWS.includes(h)?h:"today";
   $("#sheet").innerHTML="";delete $("#sheet").dataset.key;
   VIEWS.forEach(x=>$("#"+x).hidden=x!==v);
   document.querySelectorAll(".bottom a").forEach(a=>a.classList.toggle("on",a.getAttribute("href")==="#"+v));
-  if(v==="trend")showTrend(); if(v==="venue")showVenue(); if(v==="riders")showRiders(); if(v==="settings")showSettings(); if(v==="hansei")showHansei(); if(v==="today"){fUpdDraw();drawRaceNotes();drawRaceHs()} window.scrollTo(0,0);}
+  if(v==="trend")showTrend(); if(v==="venue")showVenue(); if(v==="riders")showRiders(); if(v==="settings")showSettings(); if(v==="special")showSpecial(); if(v==="hansei")showHansei(); if(v==="today"){fUpdDraw();drawRaceNotes();drawRaceHs()} window.scrollTo(0,0);}
 addEventListener("hashchange",route);
 
 /* ---------- 当日予想 ---------- */
@@ -1515,8 +1599,11 @@ const VSORTS=[["n","北から順"],["s","直線が長い順"],["c","カントが
 // f.kind："F1"（初期。F1の7車立て）／"G"（グレードの9車立て）。g 列がない古いデータは全部F1扱い
 const rowKind=r=>TREND.ix.g==null?"F1":r[TREND.ix.g];
 const typesOf=kind=>kind==="G"?(TREND.types9||[]):TREND.types;
-function filterRows(f){const I=TREND.ix,kind=f.kind||"F1";return TREND.rows.filter(r=>{
+// グレード（9車）は、場を選ばないとき直近1年だけ（特別競輪の場だけ5年分あるので、全国・周長の数字が偏らないように）
+function g1y(){if(TREND.g1y==null){const I=TREND.ix,mx=TREND.rows.reduce((a,r)=>r[I.date]>a?r[I.date]:a,""),d=new Date(mx||Date.now());d.setFullYear(d.getFullYear()-1);TREND.g1y=d.toISOString().slice(0,10)}return TREND.g1y}
+function filterRows(f){const I=TREND.ix,kind=f.kind||"F1",all=!f.venue||f.venue==="すべて",cut=kind==="G"&&all?g1y():"";return TREND.rows.filter(r=>{
   if(rowKind(r)!==kind||r[I.n]!==(kind==="G"?9:7))return false;
+  if(cut&&r[I.date]<cut)return false;
   if(r[I.cls]!=="S級")return false;
   if(f.bank&&f.bank!=="すべて"&&r[I.bank]!==f.bank)return false;
   if(f.venue&&f.venue!=="すべて"&&r[I.venue]!==f.venue)return false;
