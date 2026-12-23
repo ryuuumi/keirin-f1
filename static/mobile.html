@@ -338,6 +338,17 @@ button.sv{cursor:pointer;background:none;font-size:.78rem;padding:0}button.sv.of
   :root:not([data-theme="light"]) .mmtypes button.on.mt-展開,:root:not([data-theme="light"]) .mtag.mt-展開{border-color:#60a5fa;color:#60a5fa}
   :root:not([data-theme="light"]) .mmtypes button.on.mt-選手心理,:root:not([data-theme="light"]) .mtag.mt-選手心理{border-color:#c084fc;color:#c084fc}}
 .mtag{font-size:.68rem;font-weight:700;border:1px solid;border-radius:4px;padding:0 6px;white-space:nowrap}
+.mtag.wy,.mmtypes.wyset button.on{border-color:var(--hot);color:var(--hot);background:var(--hot-soft)}
+.why{display:flex;flex-wrap:wrap;gap:6px}.why button{padding:6px 10px;min-height:40px;border-radius:99px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;font-size:.8rem;font-weight:700;cursor:pointer}.why button.on{background:var(--hot);border-color:var(--hot);color:var(--panel)}.why button:disabled{opacity:.4;cursor:default}
+.wbox{display:flex;flex-direction:column;align-items:flex-start;gap:4px;border-left:3px solid var(--hot);padding-left:8px}.wbox textarea{width:100%}
+.agg{display:flex;flex-direction:column;gap:2px}.ar{display:grid;grid-template-columns:minmax(9em,13em) 1fr 2.5em;gap:8px;align-items:center;background:none;border:1px solid transparent;color:var(--ink);font:inherit;font-size:.8rem;text-align:left;padding:5px 6px;border-radius:6px;cursor:pointer;min-height:36px}.ar.on{border-color:var(--hot);background:var(--hot-soft)}
+.barw{height:10px;background:var(--line);border-radius:3px;overflow:hidden}.bar{display:block;height:100%;background:var(--hot)}.ar .n{font-family:var(--f-num);font-weight:700;text-align:right}
+.mx{width:100%;border-collapse:collapse;font-size:.8rem}.mx th{font-size:.7rem;color:var(--muted);font-weight:700;padding:4px 3px;white-space:nowrap}.mx td{border-top:1px solid var(--line);padding:5px 3px;text-align:center;font-family:var(--f-num)}.mx td:first-child{text-align:left}.mx tr.on td{background:var(--hot-soft)}.mx .hi{color:var(--hot);font-weight:700}.mx .lnk{font-weight:700;min-height:32px}
+details.f1old{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px}details.f1old>summary{font-weight:700;cursor:pointer;min-height:32px;display:flex;align-items:center}details.f1old>.card{border:0;padding:8px 0 0}
+.f1r .mk{font-weight:700;color:var(--warn)}.f1r .btn.sm{min-height:36px}.f1r .gtd{font-size:.74rem;padding:1px 6px}.f1r .ftm{display:inline-flex;align-items:center;gap:3px;margin-right:6px}.f1r .frk{font-weight:700}.f1r .gag{font-family:var(--f-num);font-weight:700}.f1r .frk.prev,.f1r .gag.prev{color:var(--muted)}
+details.f1old>summary{list-style:none}details.f1old>summary::-webkit-details-marker{display:none}details.f1old>summary::before{content:"▶";font-size:.7rem;margin-right:8px;color:var(--muted)}details.f1old[open]>summary::before{content:"▼"}
+#today.f1c:not([hidden]){display:flex!important;flex-direction:column}#today.f1c .rcol{display:none}.f1r .low{color:var(--warn);font-weight:700}
+.gprev{font-size:.78rem;color:var(--muted)}.gprev b{color:var(--ink)}
 .mmtext{white-space:pre-wrap;overflow-wrap:anywhere}
 .lnk{background:none;border:0;padding:0;font:inherit;font-weight:700;color:var(--accent);text-decoration:underline;cursor:pointer}
 .mme{display:flex;flex-direction:column;gap:6px}
@@ -700,17 +711,34 @@ const f1Cond=(V,R,r)=>/^\d{16}$/.test(String(R.rid||""))&&!R.grade&&r?.name?{mid
 function raceNotesHTML(){
   if(!RACE_CTX)return "";const {D,V,R}=RACE_CTX,ctx=raceCtx(D,V,R);
   const cMid=/^\d{16}$/.test(String(R.rid||""))&&!R.grade?String(R.rid).slice(0,10):"",cDay=cMid?+String(R.rid).slice(10,12):0; // F1の調子：開催ID＝レースIDの先頭10桁、日＝11〜12桁目
-  const rows=[...R.riders].sort((a,b)=>a.car-b.car).map(r=>{const ns=r.key?notesOf(r.key):[],bid="race-"+r.key;
-    return `<div class="rn"><div class="top">${car(r.car)}<button class="nm2" data-open-rider="${esc(r.key||"")}" data-car="${r.car}">${esc(r.name||"")}</button>${ns.length?`<span class="badge">短評${ns.length}件</span>`:""}
-      ${MY.tok&&r.key?`<button class="btn sm add" data-nact="open" data-box="${esc(bid)}">＋短評</button>`:""}</div>
+  const lineAt={};(R.lines||[]).forEach((l,i)=>l.forEach((c,j)=>lineAt[c]=[i,j]));
+  const scores=R.riders.map(r=>r.score).filter(Boolean),low=scores.length?Math.min(...scores):null,shape=lsOf(R.lines);
+  const tmH=c=>{const hs=R.hist?.[c]||[],l=hs[hs.length-1],m=R.tm?.[c];
+    const pv=l?{l:l.d===cDay-1?"前日":l.d===1?"初日":l.d+"日目",r:l.r,t:l.t||"",now:0}:m&&!m.now?m:null,nw=m&&m.now?m:null;
+    return pv||nw?(pv?ftmHTML(pv):"")+(nw?ftmHTML(nw):""):`<span class="muted">—</span>`};
+  const rows=[...R.riders].sort((a,b)=>a.car-b.car).map(r=>{const ns=r.key?notesOf(r.key):[],bid="race-"+r.key,la=lineAt[r.car];
+    const tags=la&&la[1]===0&&R.lines[la[0]].length>1?lineTagList(R,la[0]).map(t=>t[0]):[]; // 札はラインの先頭の選手の横に
+    const hs=(R.hist?.[r.car]||[]).map(x=>({m:gMark({rank_text:x.r},{cat_raw:x.c,day:x.d}),t:`${x.d===1?"初日":x.d+"日目"}${gShortCat(x.c)}`}));
+    return `<div class="grow rn f1r"><div class="l1">${car(r.car)}${r.mark?`<span class="mk">${esc(r.mark)}</span>`:""}<button class="nm2" data-open-rider="${esc(r.key||"")}" data-car="${r.car}">${esc(r.name||"")}</button>${r.pref?`<span class="pf ${r.pref===R.vpref?"loc":""}">${esc(r.pref)}</span>`:""}<span class="muted${r.score===low?" low":""}">${r.score??""} ${esc(r.style||"")}${r.st?` H${r.st[1]} B${r.st[2]}`:""}</span>${r.key?svBadge(r.key):""}${tags.map(t=>`<span class="vtag">${esc(t)}</span>`).join("")}${ns.length?`<span class="badge">短評${ns.length}件</span>`:""}</div>
+      <div class="l2g"><span class="lab">着順</span>${gHistHTML(hs)}<span class="lab">タイム</span>${tmH(r.car)}</div>
       ${r.key?`<div class="sgrow"><span class="svl">S評価</span>${sgBtns(r.key,r.name)}</div>`:""}
       ${cMid&&r.name?`<div class="sgrow cgrow"><span class="svl">調子</span>${cBtnsF1(cMid,cDay,"nm"+String(r.name).replace(/\s/g,""),V.venue)}</div>`:""}
-      ${ns.length?`<div class="last">${md(ns[0].d)} ${esc(ns[0].place||"")}：<b>${esc(ns[0].text)}</b></div>`:""}
+      ${ns.length?`<div class="gprev">前の短評 ${md(ns[0].d)} ${esc(ns[0].place||"")}：<b>${esc(ns[0].text)}</b></div>`:""}
+      ${MY.tok&&r.key?`<div><button class="btn sm add" data-nact="open" data-box="${esc(bid)}">＋短評</button></div>`:""}
       ${OPEN_BOX===bid?noteBox(bid,r.key,r.name||"",ctx):""}</div>`}).join("");
   const vn=Object.values(MY.data.vnotes?.col?.n||{}).filter(r=>!r._del&&r.v===V.venue).sort(noteSort)[0];
-  return `<div class="card" id="race-notes"><div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><h2>選手のS評価・調子・短評</h2><span class="muted">S評価（選手そのもの）はもう一度押すと消す。調子（この日の状態）は点線＝前の日・前の開催から引き継ぎ、×で取り消し。紫＝過去に書いた短評あり</span><span class="nstat"></span></div>
+  const nextI=st.manual?-1:V.races.indexOf(R)+1,next=nextI>0?V.races[nextI]:null;
+  return `<div class="card" id="race-notes"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h2>${esc(V.venue)} ${R.no}R ${esc(R.cat||"")}${R.src?`<span class="srctag" title="予備のウィンチケットから取得">予備</span>`:""}</h2><span class="lines2">${(R.lines||[]).map(l=>`<span class="lg">${l.map(c=>car(c,"xs")).join("")}</span>`).join("")}</span><span class="nstat"></span>${R.url?`<a class="muted" href="${R.url}" target="_blank" rel="noopener" style="color:var(--accent);margin-left:auto">出走表</a>`:""}</div>
+    <div class="chips"><span class="chip">${esc(V.bank||"")}</span><span class="chip">${esc(R.cls||"")}</span>${R.category?`<span class="chip">${esc(R.category)}</span>`:""}${R.type?`<span class="chip">${esc(R.type.includes("(")?R.type:R.type+" "+shape)}</span>`:""}${low?`<span class="chip hot">最低得点 ${R.riders.filter(r=>r.score===low).map(r=>r.car+"番").join("")}</span>`:""}</div>
+    <div class="muted">この日のレースを見て、その夜に入れる評価です（<b>翌日に向けた調子</b>）。点線＝前の日・前の開催の評価をそのまま使っている（変わった選手だけ押す）。×で取り消し。S評価（選手そのもの）はもう一度押すと消す。紫＝過去に書いた短評あり</div>
+    <div class="muted">着順＝この開催の前の日までの着（左から古い順。❶＝初日特選・決勝、①＝準決勝、1＝予選・負け戦。押すと日・種別）。タイム＝上がりタイム（<b>前日</b>＝前の日、<b>当日</b>＝このレース）</div>
     <div class="vlink2">${vn?`${esc(V.venue)}の短評 ${md(vn.d)}：${(vn.tags||[]).map(t=>`<span class="vtag">${esc(t)}</span>`).join(" ")} ${esc(vn.text)} `:""}<a href="#venue" data-govenue="${esc(V.venue)}">${esc(V.venue)}の特徴・短評を見る</a></div>${rows}
-    ${MY.tok?"":`<div class="muted">短評を書くには <a href="#settings">設定</a> で合言葉を貼ってください</div>`}</div>`}
+    <div class="edrow">${next?`<button class="btn fill" data-f1next="1">次のレース（${next.no}R）へ</button>`:st.manual?"":`<span class="muted">${esc(V.venue)}の最後のレースです</span>`}</div>
+    ${MY.tok?"":`<div class="muted">調子・短評を入れるには <a href="#settings">設定</a> で合言葉を貼ってください</div>`}</div>`}
+document.addEventListener("click",e=>{const hd=e.target.closest("#race-notes [data-ghd]");if(!hd)return;const sp=hd.nextElementSibling;if(sp){sp.hidden=!sp.hidden;hd.setAttribute("aria-expanded",!sp.hidden)}});
+// レースのボタンの✓：全員の調子が入っている（点線の引き継ぎも含む）
+function f1Filled(R){const m=/^\d{16}$/.test(String(R.rid||""))?String(R.rid):"";if(!m||!R.riders?.length)return false;const mid=m.slice(0,10),day=+m.slice(10,12);
+  return R.riders.every(x=>{const nk="nm"+String(x.name||"").replace(/\s/g,"");return gRec(mid,"d"+day,nk).g||cPrevF1(mid,day,nk)})}
 function drawRaceNotes(){const box=$("#race-notes");if(!box)return;box.outerHTML=raceNotesHTML();showSync()}
 // S評価：小さな四角（data-svk で、押したあと同じ選手の表示をまとめて書き換える）とボタン
 const svBadge=key=>{const g=riderNote(key).grade;return `<span class="sv${g?"":" off"}" data-svk="${esc(key)}" title="S評価">${g?esc(g):"—"}</span>`};
@@ -721,9 +749,10 @@ function redrawGrade(key){const g=riderNote(key).grade;
 document.addEventListener("click",e=>{
   const ck=e.target.closest("#race-notes [data-ck],#race-notes [data-cclr]");if(ck){if(ck.disabled)return;const [mid,day,nk]=(ck.dataset.ck||ck.dataset.cclr).split("|"),key=`d${day}:${nk}`,cur=gRec(mid,"d"+day,nk);
     const y=scrollY;let ok;if(ck.dataset.ck)ok=myPut("kaisai",mid,key,{...plain(cur),g:ck.dataset.g,v:ck.dataset.cv||cur.v||""});else if(cur.g){const r={...plain(cur)};delete r.g;ok=myPut("kaisai",mid,key,r)}
-    if(ok){drawRaceNotes();scrollTo(0,y)}return}
+    if(ok){drawRaceNotes();f1Checks();scrollTo(0,y)}return}
   const sg=e.target.closest("#race-notes [data-sg]");if(sg){if(!sg.disabled&&setGrade(sg.dataset.sg,sg.dataset.g)){redrawGrade(sg.dataset.sg);refreshList();showSync()}return}
   const gv=e.target.closest("[data-govenue]");if(gv){store.set("venue",gv.dataset.govenue);return}
+  const nx=e.target.closest("#race-notes [data-f1next]");if(nx){const b=$(`#races button[data-i="${st.race+1}"]`);if(b){b.click();const t=$("#races");if(t)t.scrollIntoView({block:"start"})}return}
   const nb=e.target.closest("#race-notes [data-nact]");
   if(nb){if(nb.dataset.nact==="open"){OPEN_BOX=OPEN_BOX===nb.dataset.box?null:nb.dataset.box;drawRaceNotes();const t=$("#t-"+CSS.escape(nb.dataset.box));if(t)t.focus()}else noteAction(nb,drawRaceNotes);return}
   const op=e.target.closest("#race-notes [data-open-rider]");
@@ -737,6 +766,17 @@ document.addEventListener("click",e=>{
   前の形の反省：my/hansei.json の col.h  ID＝レースID（type＝並び、sort＝種類）。出す・直す・消すだけで、新しくは書かない。的中・金額は出さない
   前の気づき：my/kizuki.json の col.k  {d,sc:[{k:"venue"|"bank"|"cat"|"type"|"tag",v}],text,c}  sc が空＝全体。いまは展開予想の引き出しへ移すだけ（下） */
 const ALL_TAGS=["番手自力","同県","地元","番手後輩","番手点数勝負","単騎"];
+/* 反省〜負けに不思議の負けなし〜：不的中要因（1つのレースに3つまで。要因ごとに反省を1件ずつ書く＝rmemo の type に要因、grp に同じ時に書いた組の印）
+   ls＝ライン構成（ラインの車数を多い順。12-34-576 → "3-2-2"。単騎は1）。FⅠの集計はライン構成ごと */
+const HS_TITLE="反省〜負けに不思議の負けなし〜";
+const WHY=["軸の選手が弱かった","Sの並びが違った","先行選手が違った","選手心理がわからなかった","買い目が下手（展開は○）"];
+const WHY_S={"軸の選手が弱かった":"軸","Sの並びが違った":"S並び","先行選手が違った":"先行","選手心理がわからなかった":"心理","買い目が下手（展開は○）":"買い目"};
+const lsOf=lines=>(lines||[]).map(l=>(l||[]).length).filter(n=>n>0).sort((a,b)=>b-a).join("-");
+// 要因のボタン（3つまで。3つ選ぶと残りは押せない）
+const whyBtns=(sel,attr,ro)=>`<div class="why" role="group" aria-label="不的中要因（3つまで）">${WHY.map(k=>{const on=sel.includes(k);return `<button type="button" data-${attr}="${esc(k)}" class="${on?"on":""}" aria-pressed="${on}"${ro||(!on&&sel.length>=3)?" disabled":""}>${esc(k)}</button>`}).join("")}</div>`;
+// 要因ごとの件数の棒（押すとその要因だけ）
+const whyAgg=(cnt,cur,attr)=>{const mx=Math.max(1,...cnt.map(c=>c[1]));return `<div class="agg">${cnt.map(([k,n])=>`<button type="button" class="ar${cur===k?" on":""}" data-${attr}="${esc(k)}" aria-pressed="${cur===k}"><span class="al">${esc(k)}</span><span class="barw"><span class="bar" style="width:${Math.round(n/mx*100)}%"></span></span><span class="n">${n}</span></button>`).join("")}</div>`};
+const whyCount=es=>WHY.map(k=>[k,es.filter(e=>e.type===k).length]);
 const MM_KINDS=[["G12","GⅠ・GⅡ"],["G3","GⅢ"],["F1","FⅠ"]],MM_TYPES=["買い目","展開","選手心理"];
 const mmKindOf=g=>{g=String(g||"").toUpperCase();return g==="F1"?"F1":g==="G3"?"G3":g.startsWith("G")?"G12":""};
 const mmKindLabel=k=>(MM_KINDS.find(x=>x[0]===k)||["",""])[1];
@@ -750,18 +790,18 @@ function hsPutText(src,id,text,type){const r=hsRaw(src,id);if(!r)return false;
   return src==="h"?myPut("hansei","h",id,{...plain(r),text,sort:type}):myPut("rmemo","m",id,{...plain(r),text,type})}
 const hsDel=(src,id)=>src==="h"?myDel("hansei","h",id):myDel("rmemo","m",id);
 const mmRaceName=m=>m.free?m.free:`${m.venue||""} ${m.no||""}R${m.cat?" "+m.cat:""}`;
-const hsTypeTag=t=>`<span class="mtag mt-${esc(t||"none")}">${esc(t||"種類なし")}</span>`;
+const hsTypeTag=t=>WHY.includes(t)?`<span class="mtag wy">${esc(t)}</span>`:`<span class="mtag mt-${esc(t||"none")}">${esc(t||"種類なし")}</span>`;
 let HS_EDIT=null; // 直している反省 "src:id"
 // 反省1件。showRace：日付とレース名も出す。lock：ここでは直さない（同じ画面の上で直している最中のとき）
-function hsEntry(e,{showRace=false,match=0,lock=false}={}){const key=e.src+":"+e.id;
+function hsEntry(e,{showRace=false,match=0,lock=false,ro=false}={}){const key=e.src+":"+e.id;
   if(HS_EDIT===key&&MY.tok&&!lock){const et=DRAFT["emt-"+e.id]??e.type;
     return `<div class="ne hs mme" data-hk="${esc(key)}"><div class="nd">${md(e.d)} ・ <b>${esc(mmRaceName(e))}</b> の反省を直しています</div>
-      <div class="mmtypes" role="group" aria-label="反省の種類">${MM_TYPES.map(t=>`<button type="button" data-hset="${esc(t)}" class="mt-${esc(t)}${t===et?" on":""}" aria-pressed="${t===et}">${esc(t)}</button>`).join("")}</div>
+      <div class="mmtypes${WHY.includes(e.type)?" wyset":""}" role="group" aria-label="${WHY.includes(e.type)?"不的中要因":"反省の種類"}">${(WHY.includes(e.type)?WHY:MM_TYPES).map(t=>{const used=WHY.includes(t)&&t!==e.type&&hsAll().some(x=>x.id!==e.id&&x.kind===e.kind&&x.rk===e.rk&&x.type===t);return `<button type="button" data-hset="${esc(t)}" class="mt-${esc(t)}${t===et?" on":""}" aria-pressed="${t===et}"${used?` disabled title="このレースでもう書いた要因"`:""}>${esc(t)}</button>`}).join("")}</div>
       <textarea class="ed" data-keep="emm-${esc(e.id)}" maxlength="1000" aria-label="反省">${esc(dv("emm-"+e.id,e.text))}</textarea>
       <div class="edrow"><button class="btn fill" data-hsa="save">直した内容を保存</button><button class="btn" data-hsa="cancel">やめる</button><span class="msg hsem" role="status"></span></div></div>`}
   const ed=HS_EDIT===key&&lock;
-  return `<div class="ne hs" data-hk="${esc(key)}"><div class="nd">${showRace?`${md(e.d)} ・ ${showRace==="plain"?`<b>${esc(mmRaceName(e))}</b>`:`<button type="button" class="lnk" data-hgo="1">${esc(mmRaceName(e))}</button>`}（${esc(mmKindLabel(e.kind))}） `:""}${hsTypeTag(e.type)}${match?` <span class="matchc">札${match}つ一致</span>`:""}${(e.line||[]).length?` <span class="hsline">買ったライン ${e.line.map(l=>(l||[]).map(c=>car(c,"xs")).join("")).join(" ")}</span>`:""}${(e.tags||[]).map(t=>` <span class="vtag">${esc(t)}</span>`).join("")}${ed?` <b class="kzmark">上で直している最中</b>`:""}</div><div class="mmtext">${esc(e.text)}</div>
-    ${MY.tok&&!ed?`<div class="nacts"><button class="btn sm" data-hsa="edit">直す</button><button class="btn sm" data-hsa="del">消す</button></div>`:""}</div>`}
+  return `<div class="ne hs" data-hk="${esc(key)}"><div class="nd">${showRace?`${md(e.d)} ・ ${showRace==="plain"?`<b>${esc(mmRaceName(e))}</b>`:`<button type="button" class="lnk" data-hgo="1">${esc(mmRaceName(e))}</button>`}（${esc(mmKindLabel(e.kind))}${e.ls?"・"+esc(e.ls):""}） `:""}${hsTypeTag(e.type)}${match?` <span class="matchc">札${match}つ一致</span>`:""}${(e.line||[]).length?` <span class="hsline">買ったライン ${e.line.map(l=>(l||[]).map(c=>car(c,"xs")).join("")).join(" ")}</span>`:""}${(e.tags||[]).map(t=>` <span class="vtag">${esc(t)}</span>`).join("")}${ed?` <b class="kzmark">上で直している最中</b>`:""}</div><div class="mmtext">${esc(e.text)}</div>
+    ${MY.tok&&!ed&&!ro?`<div class="nacts"><button class="btn sm" data-hsa="edit">直す</button><button class="btn sm" data-hsa="del">消す</button></div>`:""}</div>`}
 // 直す欄の書きかけだけ消す（前の形の反省はIDがレースIDなので、"-ID" で終わる鍵をまとめて消すとレース画面の書きかけまで消える）
 const hsDropEdit=id=>{delete DRAFT["emm-"+id];delete DRAFT["emt-"+id]};
 function hsRedraw(){if(location.hash==="#hansei")showHansei();drawRaceHs()}
@@ -808,26 +848,34 @@ const HS={};      // レースごと {open:書く欄を開いている, buys:[�
 let HS_MSG="";
 function raceHsHTML(){
   if(!RACE_CTX)return "";const {D,V,R}=RACE_CTX,id=raceId(D,V,R),kind=R.kind||"F1",rk=`${D.date}|${V.venue}|${R.no}`;
-  const s=HS[id]=HS[id]||{open:false,buys:[],type:MM.type||"買い目",sim:null};if(!s.open)s.type=MM.type||"買い目";
+  const s=HS[id]=HS[id]||{open:false,buys:[],why:[],sim:null,wf:""};
   const tagsOf=i=>lineTagList(R,i).map(t=>t[0]);
   const curTags=[...new Set(s.buys.flatMap(tagsOf))]; // 2ライン買いなら両方の札
   const raceTags=[...new Set((R.lines||[]).flatMap((_,i)=>tagsOf(i)))];
-  const simT=s.sim??curTags,cg=catGroup(R.category||R.cat),tg=typeGroup(R.type);
+  const simT=s.sim??curTags,cg=catGroup(R.category||R.cat),tg=typeGroup(R.type),ls=lsOf(R.lines);
   const all=hsAll(),isMine=e=>e.kind===kind&&(e.rk===rk||(e.rid&&String(e.rid)===id)),mine=all.filter(isMine);
-  const sim=all.filter(e=>!isMine(e)&&e.kind===kind&&catGroup(e.cat)===cg&&typeGroup(e.rtype)===tg).map(v=>({v,m:(v.tags||[]).filter(t=>simT.includes(t)).length})).filter(x=>!simT.length||x.m).sort((a,b)=>b.m-a.m||noteSort(a.v,b.v));
-  let h=`<div class="card" id="race-hs"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h2>このレースの反省${mine.length?`（${mine.length}件）`:""}</h2><span class="nstat"></span>${MY.tok&&!s.open?`<button class="btn sm add" data-hact="open">反省を足す</button>`:""}</div>`;
+  const key=k=>`ht-${id}-${WHY.indexOf(k)}`;
+  let h=`<div class="card" id="race-hs"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h2>${HS_TITLE}${mine.length?`（${mine.length}件）`:""}</h2><span class="nstat"></span>${MY.tok&&!s.open?`<button class="btn sm add" data-hact="open">反省を足す</button>`:""}</div>`;
   h+=mine.map(e=>hsEntry(e)).join("")||(s.open?"":`<div class="muted">まだ反省がありません</div>`);
   if(s.open)h+=`<div class="nbox">
-    <label>種類</label>
-    <div class="mmtypes" role="group" aria-label="反省の種類">${MM_TYPES.map(t=>`<button type="button" data-hrt="${esc(t)}" class="mt-${esc(t)}${s.type===t?" on":""}" aria-pressed="${s.type===t}">${esc(t)}</button>`).join("")}</div>
-    <label for="ht">反省</label><textarea class="ed" id="ht" data-keep="ht-${esc(id)}" maxlength="1000" placeholder="${esc(mmPh(s.type))}">${esc(dv("ht-"+id))}</textarea>
+    <label>不的中要因 <span class="muted">（3つまで。押した要因ごとに反省を書きます${s.why.length?`・${s.why.length}つ選んでいます`:""}）</span></label>
+    ${whyBtns(s.why,"hwhy")}
+    ${s.why.map(k=>`<div class="wbox"><span class="mtag wy">${esc(k)}</span><textarea class="ed" data-keep="${esc(key(k))}" maxlength="1000" aria-label="${esc(k)}の反省" placeholder="何を見落としたか・次はどう見るか">${esc(dv(key(k)))}</textarea></div>`).join("")||`<div class="muted">要因を押すと、その要因の反省を書く欄が出ます</div>`}
     <label>買ったライン（任意。押すと札も入ります。2つ以上も選べます）</label>
     <div class="pick">${(R.lines||[]).map((l,i)=>`<button data-hbuy="${i}" class="${s.buys.includes(i)?"on":""}" aria-pressed="${s.buys.includes(i)}">${l.map(c=>car(c,"xs")).join("")}</button>`).join("")}</div>
     ${curTags.length?`<div class="vtags">${curTags.map(t=>`<span class="vtag">${esc(t)}</span>`).join("")}</div>`:""}
     <div class="pub">公開の場所に保存されます（URLを知っている人は読めます）</div>
-    <div class="edrow"><button class="btn fill" data-hact="save">反省を足す</button><button class="btn" data-hact="close">閉じる</button><span class="msg" id="hmsg" role="status"></span></div></div>`;
+    <div class="edrow"><button class="btn fill" data-hact="save">保存する</button><button class="btn" data-hact="close">閉じる</button><span class="msg" id="hmsg" role="status"></span></div></div>`;
   else if(HS_MSG)h+=`<div class="msg hsok" role="status">${esc(HS_MSG)}</div>`;
   if(!MY.tok)h+=`<div class="muted">反省を書くには <a href="#settings">設定</a> で合言葉を貼ってください</div>`;
+  if(kind==="F1"&&ls){ // FⅠ：同じライン構成のレースの反省（要因ごとの件数つき）
+    const same=all.filter(e=>!isMine(e)&&e.kind==="F1"&&e.ls===ls&&WHY.includes(e.type)),list=same.filter(e=>!s.wf||e.type===s.wf);
+    h+=`<h3 style="margin-top:6px">同じライン構成（${esc(ls)}）のFⅠの反省</h3><div class="muted">並びの順や車番は問わず、ラインの車数の組み合わせが同じレース（12-34-576 と 576-12-34 はどちらも 3-2-2）。要因を押すとその要因だけ</div>
+      ${same.length?whyAgg(whyCount(same),s.wf,"hwf"):""}
+      ${list.slice(0,3).map(e=>hsEntry(e,{showRace:"plain",ro:true})).join("")||`<div class="muted">${same.length?"この要因の反省はまだありません":"同じライン構成の反省はまだありません"}</div>`}
+      ${list.length>3?`<div class="muted">ほか${list.length-3}件（<a href="#hansei">反省タブ</a>の「不的中要因の集計」で見られます）</div>`:""}</div>`;
+    return h}
+  const sim=all.filter(e=>!isMine(e)&&e.kind===kind&&catGroup(e.cat)===cg&&typeGroup(e.rtype)===tg).map(v=>({v,m:(v.tags||[]).filter(t=>simT.includes(t)).length})).filter(x=>!simT.length||x.m).sort((a,b)=>b.m-a.m||noteSort(a.v,b.v));
   h+=`<h3 style="margin-top:6px">似たレースの反省</h3>${raceTags.length?`<div class="muted">種別と並びが同じレース。札を押すと、その札の付いた反省だけにします</div>
     <div class="vtags">${raceTags.map(t=>`<button class="${simT.includes(t)?"on":""}" data-hsim="${esc(t)}">${esc(t)}</button>`).join("")}</div>`:""}
     <div class="muted">${esc(cg)} × ${esc(tg)}${simT.length?" × 札（"+simT.map(esc).join("・")+"）":""}：${sim.length}件${simT.length?"（札の一致が多い順）":"（新しい順）"}</div>
@@ -840,18 +888,23 @@ function drawRaceAll(){if(RACE_CTX&&$("#race .lines"))showRace(RACE_CTX.D,RACE_C
 document.addEventListener("click",e=>{
   const box=e.target.closest("#race-hs");if(!box||!RACE_CTX)return;
   const {D,V,R}=RACE_CTX,id=raceId(D,V,R),s=HS[id];if(!s)return;
-  const b=e.target.closest("[data-hbuy],[data-hrt],[data-hsim],[data-hact]");if(!b)return;
+  const b=e.target.closest("[data-hbuy],[data-hwhy],[data-hwf],[data-hsim],[data-hact]");if(!b)return;
   if(b.dataset.hbuy!=null){const n=+b.dataset.hbuy,k=s.buys.indexOf(n);k<0?s.buys.push(n):s.buys.splice(k,1);s.buys.sort();s.sim=null;drawRaceHs();return}
-  if(b.dataset.hrt!=null){s.type=MM.type=b.dataset.hrt;mmSave();drawRaceHs();return}
+  if(b.dataset.hwhy!=null){const w=b.dataset.hwhy,k=s.why.indexOf(w);if(k<0){if(s.why.length>=3)return;s.why.push(w)}else s.why.splice(k,1);
+    s.why.sort((a,c)=>WHY.indexOf(a)-WHY.indexOf(c));drawRaceHs();if(k<0){const t=document.querySelector(`#race-hs [data-keep="${CSS.escape(`ht-${id}-${WHY.indexOf(w)}`)}"]`);if(t)t.focus({preventScroll:true})}return}
+  if(b.dataset.hwf!=null){s.wf=s.wf===b.dataset.hwf?"":b.dataset.hwf;drawRaceHs();return}
   if(b.dataset.hsim!=null){const cur=[...(s.sim??[...new Set(s.buys.flatMap(i=>lineTagList(R,i).map(t=>t[0])))])];const i=cur.indexOf(b.dataset.hsim);i<0?cur.push(b.dataset.hsim):cur.splice(i,1);s.sim=cur;drawRaceHs();return}
   const act=b.dataset.hact;
-  if(act==="open"){s.open=true;HS_MSG="";drawRaceHs();const ta=$("#ht");if(ta)ta.focus({preventScroll:true});return}
+  if(act==="open"){s.open=true;HS_MSG="";drawRaceHs();const w=$("#race-hs .why button");if(w)w.focus({preventScroll:true});return}
   if(act==="close"){s.open=false;drawRaceHs();return}
-  if(act==="save"){const m=$("#hmsg");
-    const text=(DRAFT["ht-"+id]??$("#ht")?.value??"").trim();if(!text){m.textContent="反省を入力してください";m.classList.add("ng");return}
-    const rec={kind:R.kind||"F1",d:D.date||ymd(new Date()),venue:V.venue,bank:V.bank||"",no:R.no,cat:R.category||R.cat||"",rtype:R.type||"",rid:id,rk:`${D.date}|${V.venue}|${R.no}`,
-      type:s.type,tags:[...new Set(s.buys.flatMap(i=>lineTagList(R,i).map(t=>t[0])))],line:s.buys.map(i=>R.lines[i]),text,c:Date.now()};
-    if(myPut("rmemo","m","m-"+opKey(),rec)){delete DRAFT["ht-"+id];s.open=false;s.buys=[];s.sim=null;HS_MSG="足しました";drawRaceHs();setTimeout(()=>{HS_MSG="";const k=$("#race-hs .hsok");if(k)k.remove()},3000)}}});
+  if(act==="save"){const m=$("#hmsg"),ng=t=>{m.textContent=t;m.classList.add("ng")};
+    if(!s.why.length)return ng("不的中要因を選んでください");
+    const key=k=>`ht-${id}-${WHY.indexOf(k)}`,val=k=>(DRAFT[key(k)]??document.querySelector(`#race-hs [data-keep="${CSS.escape(key(k))}"]`)?.value??"").trim();
+    const empty=s.why.find(k=>!val(k));if(empty)return ng(`「${empty}」の反省を書いてください`);
+    const base={kind:R.kind||"F1",d:D.date||ymd(new Date()),venue:V.venue,bank:V.bank||"",no:R.no,cat:R.category||R.cat||"",rtype:R.type||"",rid:id,rk:`${D.date}|${V.venue}|${R.no}`,ls:lsOf(R.lines),
+      tags:[...new Set(s.buys.flatMap(i=>lineTagList(R,i).map(t=>t[0])))],line:s.buys.map(i=>R.lines[i]),grp:"g-"+opKey()};
+    let ok=true;for(const k of s.why)ok=myPut("rmemo","m","m-"+opKey(),{...base,type:k,text:val(k),c:Date.now()})&&ok;
+    if(ok){for(const k of WHY)delete DRAFT[key(k)];s.open=false;s.buys=[];s.why=[];s.sim=null;HS_MSG="足しました";MM.k=MM.ak=base.kind;mmSave();drawRaceHs();setTimeout(()=>{HS_MSG="";const k=$("#race-hs .hsok");if(k)k.remove()},3000)}}});
 
 /* ---------- 反省タブ（反省／展開予想の引き出し） ---------- */
 const HT={view:store.get("htview","n")==="k"?"k":"n",q:""}; // view：n＝反省、k＝展開予想の引き出し。q：引き出しのメモを探す言葉
@@ -925,25 +978,26 @@ document.addEventListener("click",e=>{
 
 /* 反省タブの「反省」：レースを選んで書く（札は選ばない）＋たまった反省（レースごと）
    レースは「今日」（当日予想・グレードのデータ）と「前日」（data/recent.json とグレードのデータ）から選ぶか、自由に書く */
-const MM=Object.assign({k:"G3",day:"t",rk:null,type:"買い目",fk:"",ft2:"",q:"",n:30},store.get("mm",{}));MM.q="";MM.n=30;
+const MM=Object.assign({k:"G3",day:"t",rk:null,type:"買い目",why:[],ak:"F1",als:"",aw:"",fk:"",ft2:"",q:"",n:30},store.get("mm",{}));MM.q="";MM.n=30;if(!Array.isArray(MM.why))MM.why=[];
 let RECENT=null;
-const mmSave=()=>store.set("mm",{k:MM.k,day:MM.day,rk:MM.rk,type:MM.type,fk:MM.fk,ft2:MM.ft2||""});
+const mmClearWhy=()=>{MM.why=[];for(let i=0;i<WHY.length;i++)delete DRAFT["mmt-"+i]};
+const mmSave=()=>store.set("mm",{k:MM.k,day:MM.day,rk:MM.rk,type:MM.type,why:MM.why,ak:MM.ak,als:MM.als,aw:MM.aw,fk:MM.fk,ft2:MM.ft2||""});
 async function mmRaces(kind,date){ // その日・その形態のレース一覧 [{rk,venue,no,cat,rid,rtype,bank}]
-  const out=new Map(),add=(venue,no,cat,rid,rtype,bank)=>{const rk=`${date}|${venue}|${no}`;if(!out.has(rk))out.set(rk,{rk,venue,no,cat,rid,rtype:rtype||"",bank:bank||""})};
-  if(kind==="F1"){const i=META.days.indexOf(date);if(i>=0){try{const D=await loadDay(i);for(const V of D.venues)for(const R of V.races)add(V.venue,R.no,R.category||R.cat,R.rid,R.type,V.bank)}catch(e){}}}
+  const out=new Map(),add=(venue,no,cat,rid,rtype,bank,ls)=>{const rk=`${date}|${venue}|${no}`;if(!out.has(rk))out.set(rk,{rk,venue,no,cat,rid,rtype:rtype||"",bank:bank||"",ls:ls||""})};
+  if(kind==="F1"){const i=META.days.indexOf(date);if(i>=0){try{const D=await loadDay(i);for(const V of D.venues)for(const R of V.races)add(V.venue,R.no,R.category||R.cat,R.rid,R.type,V.bank,lsOf(R.lines))}catch(e){}}}
   else for(const g of META.grades||[]){if(mmKindOf(g.grade)!==kind||date<g.start||date>g.end)continue;
-    try{const G=await loadGrade(g.id);for(const r of G.races.filter(r=>r.date===date).sort((a,b)=>a.no-b.no))add(G.venue,r.no,gShortCat(r.cat_raw),r.rid,r.lines?.length?jsLineType(r.lines):"",G.bank)}catch(e){}}
+    try{const G=await loadGrade(g.id);for(const r of G.races.filter(r=>r.date===date).sort((a,b)=>a.no-b.no))add(G.venue,r.no,gShortCat(r.cat_raw),r.rid,r.lines?.length?jsLineType(r.lines):"",G.bank,lsOf(r.lines))}catch(e){}}
   if(date!==ymd(new Date())){if(!RECENT){try{RECENT=await getJSON("data/recent.json")}catch(e){RECENT={date:"",races:[]}}}
-    if(RECENT.date===date)for(const r of RECENT.races)if(r.kind===kind)add(r.venue,r.no,r.cat,r.rid,r.type,r.bank)}
+    if(RECENT.date===date)for(const r of RECENT.races)if(r.kind===kind)add(r.venue,r.no,r.cat,r.rid,r.type,r.bank,r.ls)}
   return [...out.values()].sort((a,b)=>a.venue.localeCompare(b.venue,"ja")||a.no-b.no)}
 const mmDates=()=>{const t=new Date(),y=new Date();y.setDate(t.getDate()-1);return {t:ymd(t),y:ymd(y)}};
 const mmPh=tp=>tp==="買い目"?"例：3連単 2-1-全。番手捲りまで押さえればよかった":tp==="展開"?"例：地元ラインが前受けから突っ張った":"例：準決勝で負けて、ここは自力で動くはずだった";
 // 今反省を足すレース：{rk, label, rec}（rec は反省に入れるレースの項目）。決まっていなければ rk:null
 function mmCur(races){const {t,y}=mmDates();
-  if(MM.day==="p"&&MM.pin){const p=MM.pin;return {rk:p.rk,label:mmRaceName(p),rec:{d:p.d,venue:p.venue||"",no:p.no||"",cat:p.cat||"",rid:p.rid||"",free:p.free||"",rk:p.rk,rtype:p.rtype||"",bank:p.bank||""}}}
+  if(MM.day==="p"&&MM.pin){const p=MM.pin;return {rk:p.rk,label:mmRaceName(p),rec:{d:p.d,venue:p.venue||"",no:p.no||"",cat:p.cat||"",rid:p.rid||"",free:p.free||"",rk:p.rk,rtype:p.rtype||"",bank:p.bank||"",ls:p.ls||""}}}
   if(MM.day==="f"){const fd=dv("mmfd",t),ft=String(dv("mmft","")).trim();return ft?{rk:`${fd}|free|${ft}`,label:ft,rec:{d:fd,free:ft,rk:`${fd}|free|${ft}`}}:{rk:null,label:""}}
   const r=(races||[]).find(x=>x.rk===MM.rk);if(!r)return {rk:null,label:""};
-  return {rk:r.rk,label:`${r.venue} ${r.no}R`,rec:{d:MM.day==="y"?y:t,venue:r.venue,no:r.no,cat:r.cat||"",rid:r.rid||"",rk:r.rk,rtype:r.rtype||"",bank:r.bank||""}}}
+  return {rk:r.rk,label:`${r.venue} ${r.no}R`,rec:{d:MM.day==="y"?y:t,venue:r.venue,no:r.no,cat:r.cat||"",rid:r.rid||"",rk:r.rk,rtype:r.rtype||"",bank:r.bank||"",ls:r.ls||""}}}
 // 「反省を足す」の状態と「このレースの反省」（自由に書く欄の入力中は、ここだけ書き直す。入力欄やボタンは作り直さない）
 function mmCurHTML(cur){const mine=cur.rk?hsAll().filter(e=>e.rk===cur.rk&&e.kind===MM.k):[],ro=!MY.tok;
   return `<div class="edrow"><button class="btn fill mmadd" data-mma="add"${ro||!cur.rk?" disabled":""}>反省を足す</button><span class="msg" id="mmmsg" role="status">${ro?`書くには <a href="#settings">設定</a> で合言葉を貼ってください`:!cur.rk?(MM.day==="f"?"場とレースを書いてください":"レースを選んでください"):"同じレースに何件でも足せます"}</span><span class="nstat"></span></div>
@@ -960,7 +1014,7 @@ async function showHsNotes(){
   if((MM.day==="t"||MM.day==="y")&&!races.some(r=>r.rk===MM.rk))MM.rk=null; /* 自動では選ばない（違うレースに付けないように） */
   MM_RACES=races;
   const all=hsAll(),cur=mmCur(races);
-  let h=`<div class="card"><h2>反省を書く</h2>
+  let h=`<div class="card"><h2>${HS_TITLE}</h2>
     <div class="mmstep">1. レース形態</div>
     <div class="seg" role="group" aria-label="レース形態">${MM_KINDS.map(([k,l])=>`<button type="button" data-mmk="${k}" class="${MM.k===k?"on":""}" aria-pressed="${MM.k===k}">${l}</button>`).join("")}</div>
     <div class="mmstep">2. 日付とレース</div>
@@ -970,11 +1024,11 @@ async function showHsNotes(){
       <div class="muted">同じ日付・同じ書き方のレースの反省は、まとめて下に出ます</div>`
       :races.length?`<div class="mmgrid">${races.map(r=>`<button type="button" data-mmr="${esc(r.rk)}" class="${r.rk===MM.rk?"on":""}" aria-pressed="${r.rk===MM.rk}">${esc(r.venue)} ${r.no}R<small>${esc(r.cat||"")}${all.some(e=>e.rk===r.rk&&e.kind===MM.k)?" ✎":""}</small></button>`).join("")}</div>`
       :`<div class="empty">${md(date)}の${esc(mmKindLabel(MM.k))}のレースは見つかりません。「自由に書く」から入れられます</div>`}
-    <div class="mmstep">3. 種類</div>
-    <div class="mmtypes" role="group" aria-label="反省の種類">${MM_TYPES.map(tp=>`<button type="button" data-mmt="${esc(tp)}" class="mt-${esc(tp)}${MM.type===tp?" on":""}" aria-pressed="${MM.type===tp}">${esc(tp)}</button>`).join("")}</div>
-    <textarea class="ed" id="mmt" data-keep="mmt" maxlength="1000" placeholder="${esc(mmPh(MM.type))}"${ro?" disabled":""}>${esc(dv("mmt"))}</textarea>
+    <div class="mmstep">3. 不的中要因（3つまで。押した要因ごとに反省を書きます）</div>
+    ${whyBtns(MM.why,"mmw",ro)}
+    ${MM.why.map(k=>`<div class="wbox"><span class="mtag wy">${esc(k)}</span><textarea class="ed" data-keep="mmt-${WHY.indexOf(k)}" maxlength="1000" aria-label="${esc(k)}の反省" placeholder="何を見落としたか・次はどう見るか"${ro?" disabled":""}>${esc(dv("mmt-"+WHY.indexOf(k)))}</textarea></div>`).join("")||`<div class="muted">要因を押すと、その要因の反省を書く欄が出ます</div>`}
     <div class="muted">公開の場所に保存されます。当日予想のレース画面からも書けます</div>
-    <div id="mm-cur">${mmCurHTML(cur)}</div></div>`;
+    <div id="mm-cur">${mmCurHTML(cur)}</div></div>`+hsAggHTML(all);
   const fk=MM.fk||"",ft=MM.ft2||"",q=MM.q;
   const mineKeys=new Set(cur.rk?all.filter(e=>e.rk===cur.rk&&e.kind===MM.k).map(e=>e.src+":"+e.id):[]);
   const shown=all.filter(e=>(!fk||e.kind===fk)&&(!ft||(ft==="none"?!e.type:e.type===ft))&&(!q||(e.text+mmRaceName(e)).includes(q)));
@@ -983,7 +1037,7 @@ async function showHsNotes(){
   const groups=[...grp.values()],hasNone=all.some(e=>!e.type);
   h+=`<div class="card" id="mm-list"><h2>たまった反省</h2>
     <div class="vtags" role="group" aria-label="形態で絞る">${[["","すべて"],...MM_KINDS].map(([k,l])=>`<button type="button" data-mmfk="${k}" class="${fk===k?"on":""}" aria-pressed="${fk===k}">${l}</button>`).join("")}</div>
-    <div class="vtags" role="group" aria-label="種類で絞る">${[["","すべての種類"],...MM_TYPES.map(x=>[x,x]),...(hasNone?[["none","種類なし"]]:[])].map(([k,l])=>`<button type="button" data-mmft="${esc(k)}" class="${ft===k?"on":""}" aria-pressed="${ft===k}">${esc(l)}</button>`).join("")}</div>
+    <div class="vtags" role="group" aria-label="種類で絞る">${[["","すべての種類"],...WHY.map(x=>[x,x]),...MM_TYPES.map(x=>[x,"前の種類："+x]),...(hasNone?[["none","種類なし"]]:[])].map(([k,l])=>`<button type="button" data-mmft="${esc(k)}" class="${ft===k?"on":""}" aria-pressed="${ft===k}">${esc(l)}</button>`).join("")}</div>
     <input type="search" id="mmq" placeholder="反省を言葉で探す（場の名前でも）" value="${esc(q)}" autocomplete="off" aria-label="反省を探す">
     <div class="muted">${fk||ft||q?`<b class="kzmark">絞り込み中</b> <button type="button" class="btn sm" data-mma="clear">絞り込みを外す</button> `:""}${groups.length}レース・${shown.length}件（レースごとにまとめて新しい順）。レース名を押すと、上でそのレースを選びます</div>
     ${groups.slice(0,MM.n).map((g,gi)=>{const e0=g[0],rt=e0.rtype?typeGroup(e0.rtype):"";
@@ -999,9 +1053,14 @@ async function showHsNotes(){
 }
 document.addEventListener("click",async e=>{
   const b=e.target.closest("#hs-body button");if(!b||b.disabled||HT.view!=="n")return;const d=b.dataset;
-  if(d.mmk){MM.k=d.mmk;MM.rk=null;if(MM.day==="p")MM.day="t";mmSave();showHsNotes();return}
-  if(d.mmd){MM.day=d.mmd;MM.rk=null;MM.pin=null;mmSave();showHsNotes();return}
-  if(d.mmr){MM.rk=d.mmr;mmSave();showHsNotes();return}
+  if(d.mmk){mmClearWhy();MM.k=d.mmk;MM.rk=null;if(MM.day==="p")MM.day="t";mmSave();showHsNotes();return}
+  if(d.mmd){mmClearWhy();MM.day=d.mmd;MM.rk=null;MM.pin=null;mmSave();showHsNotes();return}
+  if(d.mmr){if(MM.rk!==d.mmr)mmClearWhy();MM.rk=d.mmr;mmSave();showHsNotes();return}
+  if(d.mmw){const k=MM.why.indexOf(d.mmw);if(k<0){if(MM.why.length>=3)return;MM.why.push(d.mmw)}else MM.why.splice(k,1);MM.why.sort((a,c)=>WHY.indexOf(a)-WHY.indexOf(c));mmSave();await showHsNotes();
+    if(k<0){const t=document.querySelector(`#hs-body [data-keep="mmt-${WHY.indexOf(d.mmw)}"]`);if(t)t.focus({preventScroll:true})}return}
+  if(d.mmak){MM.ak=d.mmak;MM.als="";MM.aw="";mmSave();showHsNotes();return}
+  if(d.mmals!=null){MM.als=MM.als===d.mmals?"":d.mmals;MM.aw="";mmSave();showHsNotes();return}
+  if(d.mmaw!=null){MM.aw=MM.aw===d.mmaw?"":d.mmaw;mmSave();showHsNotes();return}
   if(d.mmt){MM.type=d.mmt;mmSave();document.querySelectorAll("#hs-body [data-mmt]").forEach(x=>{const on=x.dataset.mmt===MM.type;x.classList.toggle("on",on);x.setAttribute("aria-pressed",on)});const ta=$("#mmt");if(ta)ta.placeholder=mmPh(MM.type);return}
   if(d.mmfk!=null){MM.fk=d.mmfk;MM.n=30;mmSave();showHsNotes();return}
   if(d.mmft!=null){MM.ft2=d.mmft;MM.n=30;mmSave();showHsNotes();return}
@@ -1009,14 +1068,34 @@ document.addEventListener("click",async e=>{
     /* その反省と同じレース（同じ rk）を選ぶ。今日・前日の一覧にあればそこで、なければ「選んだレース」として */
     MM.k=m.kind;const {t,y}=mmDates();
     if(!m.free&&(m.d===t||m.d===y)&&(await mmRaces(m.kind,m.d)).some(r=>r.rk===m.rk)){MM.day=m.d===t?"t":"y";MM.rk=m.rk;MM.pin=null}
-    else{MM.day="p";MM.pin={d:m.d,venue:m.venue,no:m.no,cat:m.cat,rid:m.rid,free:m.free,rk:m.rk,rtype:m.rtype,bank:m.bank}}
+    else{MM.day="p";MM.pin={d:m.d,venue:m.venue,no:m.no,cat:m.cat,rid:m.rid,free:m.free,rk:m.rk,rtype:m.rtype,bank:m.bank,ls:m.ls}}
     mmSave();await showHsNotes();$("#hs-body").scrollIntoView({block:"start"});return}
   const a=d.mma;if(!a)return;
   if(a==="more"){MM.n+=30;showHsNotes();return}
   if(a==="clear"){MM.fk="";MM.ft2="";MM.q="";MM.n=30;mmSave();showHsNotes();return}
-  if(a==="add"){const t=(DRAFT.mmt??$("#mmt")?.value??"").trim(),m=$("#mmmsg");if(!t){m.textContent="反省を入力してください";m.classList.add("ng");return}
-    const cur=mmCur(MM_RACES);if(!cur.rk){m.textContent=MM.day==="f"?"場とレースを書いてください":"レースを選んでください";m.classList.add("ng");return}
-    if(myPut("rmemo","m","m-"+opKey(),{kind:MM.k,...cur.rec,type:MM.type,text:t,c:Date.now()})){delete DRAFT.mmt;await showHsNotes();const mm=$("#mmmsg");if(mm)mm.textContent="足しました"}return}});
+  if(a==="add"){const m=$("#mmmsg"),ng=t=>{m.textContent=t;m.classList.add("ng")};
+    const cur=mmCur(MM_RACES);if(!cur.rk)return ng(MM.day==="f"?"場とレースを書いてください":"レースを選んでください");
+    if(!MM.why.length)return ng("不的中要因を選んでください");
+    const key=k=>"mmt-"+WHY.indexOf(k),val=k=>(DRAFT[key(k)]??document.querySelector(`#hs-body [data-keep="${key(k)}"]`)?.value??"").trim();
+    const empty=MM.why.find(k=>!val(k));if(empty)return ng(`「${empty}」の反省を書いてください`);
+    const grp="g-"+opKey();let ok=true;for(const k of MM.why)ok=myPut("rmemo","m","m-"+opKey(),{kind:MM.k,...cur.rec,type:k,text:val(k),grp,c:Date.now()})&&ok;
+    if(ok){for(const k of WHY)delete DRAFT[key(k)];MM.why=[];mmSave();await showHsNotes();const mm=$("#mmmsg");if(mm)mm.textContent="足しました"}return}});
+/* 不的中要因の集計（反省タブ）。FⅠはライン構成×要因の表、GⅢ・GⅠⅡは要因ごとの件数。前の種類（買い目・展開・選手心理）の反省は入らない */
+function hsAggHTML(all){const k=MM.ak||"F1",es=all.filter(e=>e.kind===k&&WHY.includes(e.type));
+  let h=`<div class="card" id="hs-agg"><h2>不的中要因の集計</h2>
+    <div class="seg" role="group" aria-label="レース形態">${[["F1","FⅠ"],["G3","GⅢ"],["G12","GⅠ・GⅡ"]].map(([v,l])=>`<button type="button" data-mmak="${v}" class="${k===v?"on":""}" aria-pressed="${k===v}">${l}</button>`).join("")}</div>`;
+  if(!es.length)return h+`<div class="muted">${esc(mmKindLabel(k))}の、不的中要因を付けた反省はまだありません</div></div>`;
+  const list=(xs,title)=>`<h3>${title}（${xs.length}件）</h3>${xs.slice(0,20).map(e=>hsEntry(e,{showRace:true})).join("")}${xs.length>20?`<div class="muted">ほか${xs.length-20}件（下の「たまった反省」で要因を選ぶと全部見られます）</div>`:""}`;
+  if(k==="F1"){const g=new Map();for(const e of es){const l=e.ls||"不明";if(!g.has(l))g.set(l,[]);g.get(l).push(e)}
+    const rows=[...g.entries()].sort((a,b)=>b[1].length-a[1].length||a[0].localeCompare(b[0]));
+    if(MM.als&&!g.has(MM.als))MM.als="";
+    h+=`<div class="muted">ライン構成（ラインの車数を多い順。12-34-576 → 3-2-2）ごとの、反省を書いたレースの数と要因の件数（1つのレースに要因が3つまで付きます）。構成を押すとその反省</div>
+      <div class="tw"><table class="mx"><thead><tr><th>ライン構成</th><th>レース</th>${WHY.map(w=>`<th title="${esc(w)}">${esc(WHY_S[w])}</th>`).join("")}</tr></thead><tbody>${rows.map(([l,xs])=>{const c=whyCount(xs),mx=Math.max(...c.map(x=>x[1]));
+        return `<tr class="${MM.als===l?"on":""}"><td><button type="button" class="lnk" data-mmals="${esc(l)}" aria-pressed="${MM.als===l}">${esc(l)}</button></td><td>${new Set(xs.map(e=>e.rk||e.id)).size}</td>${c.map(([,n])=>`<td class="${n>=2&&n===mx?"hi":""}">${n}</td>`).join("")}</tr>`}).join("")}</tbody></table></div>
+      <div class="muted">${WHY.map(w=>`${esc(WHY_S[w])}＝${esc(w)}`).join("／")}。色＝その構成でいちばん多い要因（2件以上）</div>`;
+    if(MM.als){const xs=g.get(MM.als);h+=`<h3>${esc(MM.als)} の要因</h3>${whyAgg(whyCount(xs),MM.aw,"mmaw")}`+list(xs.filter(e=>!MM.aw||e.type===MM.aw),`${esc(MM.als)}${MM.aw?" × "+esc(MM.aw):""} の反省`)}}
+  else{h+=`<div class="muted">要因ごとの件数。押すとその要因の反省</div>${whyAgg(whyCount(es),MM.aw,"mmaw")}`;if(MM.aw)h+=list(es.filter(e=>e.type===MM.aw),esc(MM.aw)+" の反省")}
+  return h+`</div>`}
 
 /* ---------- 設定画面 ---------- */
 function setRes(cls,t){const r=$("#tok-res");r.className="res "+cls;r.textContent=t}
@@ -1051,7 +1130,7 @@ $("#tok-del").onclick=()=>{const b=$("#tok-del");
   if(!b.dataset.armed){b.dataset.armed="1";b.textContent=MY.pending.length?`未送信${MY.pending.length}件も消えます。もう一度押すと消します`:"もう一度押すと消します";return}
   delete b.dataset.armed;b.textContent="この端末の合言葉を消す";MY.tok="";store.set("tok","");MY.pending=[];store.set("pending",[]);MY.state="";MY.msg="";OPEN_BOX=null;rebuildMy();showSettings();rerender()};
 $("#sync").onclick=()=>{location.hash="#settings"};
-function rerender(){const v=location.hash.slice(1);if(st.grade&&$("#grade-view"))showGrade(st.grade);if(v==="venue")showVenue();else if(v==="riders")showRiders();else if(v==="hansei")showHansei();fUpdDraw();drawRaceNotes();drawRaceHs();const k=$("#sheet").dataset.key;if(k&&$("#sheet .sheet"))openRider(k,SHEET_TODAY,true)}
+function rerender(){const v=location.hash.slice(1);if(st.grade&&$("#grade-view"))showGrade(st.grade);if(v==="venue")showVenue();else if(v==="riders")showRiders();else if(v==="hansei")showHansei();fUpdDraw();drawRaceNotes();f1Checks();drawRaceHs();const k=$("#sheet").dataset.key;if(k&&$("#sheet .sheet"))openRider(k,SHEET_TODAY,true)}
 
 /* ---------- 画面切替 ---------- */
 const VIEWS=["today","trend","venue","riders","hansei","settings"];
@@ -1068,7 +1147,7 @@ function dayLabel(d,i){const [y,m,dd]=d.split("-");return `${i===0?"今日":i===
 async function showToday(){
   $("#days").innerHTML=META.days.map((d,i)=>`<button class="${i===st.day?"on":""}" data-i="${i}">${dayLabel(d,i)}</button>`).join("");
   $("#rr").innerHTML="";$("#stick").hidden=true;
-  $("#today").classList.toggle("gmode",!!st.grade);fUpdDraw();$("#srcnote").innerHTML="";
+  $("#today").classList.toggle("gmode",!!st.grade);$("#today").classList.remove("f1c");fUpdDraw();$("#srcnote").innerHTML="";
   if(st.grade&&(META.grades||[]).some(g=>g.id===st.grade&&gShown(g))){let D0=DAYS[META.days[st.day]];if(!D0){try{D0=await loadDay(st.day)}catch(e){}} /* 読み直しの後などで未読みのときも、F1の競輪場ボタンを出す */$("#venues").innerHTML=gradePills()+venuePills(D0);$("#races").innerHTML="";$("#manual").hidden=true;$("#pcbar").hidden=true;return showGrade(st.grade)}
   st.grade=null;$("#today").classList.remove("gmode");fUpdDraw();if(META.pc)$("#pcbar").hidden=false;
   if(META.pc&&!DAYS[META.days[st.day]])$("#race").innerHTML=`<div class="card empty">読み込み中…（このPCで分析するときは1〜3分かかります）</div>`;
@@ -1082,7 +1161,7 @@ async function showToday(){
   {const c=$("#venues"),on=$("#venues .on");if(on)c.scrollLeft+=on.getBoundingClientRect().left-c.getBoundingClientRect().left-(c.clientWidth-on.offsetWidth)/2} /* 選んでいる競輪場のボタンを見える位置に（横だけ動かす） */
   const V=D.venues[st.venue];
   if(st.race>=V.races.length)st.race=0;
-  $("#races").innerHTML=V.races.map((r,i)=>`<button class="${i===st.race?"on":""}" data-i="${i}">${r.no}R</button>`).join("");
+  $("#races").innerHTML=V.races.map((r,i)=>`<button class="${i===st.race?"on":""}" data-i="${i}">${r.no}R${f1Filled(r)?`<span class="ck" aria-label="調子入力済み">✓</span>`:""}</button>`).join("");
   showRace(D,V,st.manual||V.races[st.race]);
   if(META.pc)showManual(D,V,V.races[st.race]);
   store.set("pos",{day:META.days[st.day],venue:V.venue,race:st.race});
@@ -1191,12 +1270,12 @@ function showRace(D,V,R){
     <div class="lines">${R.lines.map((l,i)=>{const ld=RD[l[0]]?.type;return `<div class="ln ${sIdx===i?"s":""}${bIdx===i?" b":""}" style="flex-grow:${Math.max(1,l.length)}" data-i="${i}" role="button" tabindex="0">${ld&&l.length>0?`<span class="ltype">${esc(ld)}</span>`:""}<div class="cars">${l.map(c=>{const r=RD[c]||{};const sh=r.st?`H${r.st[1]} B${r.st[2]}`:(r.score??"");return `<div class="rd"><span class="mk">${esc(r.mark||"")}</span>${car(c)}${r.name?`<button class="nm" data-key="${esc(r.key||"")}" data-car="${c}">${esc((r.name||"").split(/\s/)[0])}</button>`:""}${r.key?svBadge(r.key):""}${r.pref?`<span class="pf ${r.pref===R.vpref?"loc":""}">${esc(r.pref)}</span>`:""}<span class="${r.score===low?"low":""}">${sh}</span>${r.key&&notesOf(r.key).length?`<span class="nb" title="短評あり">短評${notesOf(r.key).length}</span>`:""}${ftmHTML(R.tm?.[c])}</div>`}).join("")}</div>${lineTagsHTML(R,i)}<span class="stag">${sIdx===i?"S":""}${bIdx===i?`<b class="btag">B</b>`:""}</span></div>`}).join("")}</div>
       <div class="hint">上で「S」か「B」を選んでからラインをタップ（もう一度で外れる）・名前をタップで選手の過去レース。S＝前受け、B＝最終バックを先頭で通過（主導権）${R.tm&&Object.keys(R.tm).length?"。名前の下の「前日」（灰色）＝この開催の前の日の着と上がりタイム（前日に走っていなければ「初日」「2日目」のように、さかのぼった日）、「当日」（緑）＝このレースの着とタイム":""}</div><details class="hint"><summary>札の意味</summary>同県＝同じ府県が2人以上／地元＝開催場の県の選手がいる（緑字）／番手自力＝番手がH・Bを2回以上／番手後輩＝先頭と番手が同じ地区で、番手が年下／番手点数勝負＝番手がS級残留の点数勝負中（選手の画面で付ける）</details>`;
   }
-  if(!R.res){h+=`<div class="empty">${R.cls==="ガールズ"?"ガールズは分析の対象外です":"並び予想がまだ出ていません"}${META.pc&&R.cls!=="ガールズ"?"。下の「並びを手入力」で分析できます":""}</div></div>`;$("#race").innerHTML=h;$("#rr").innerHTML="";$("#stick").hidden=true;bindRace(D,V,R);return}
+  if(!R.res){h+=`<div class="empty">${R.cls==="ガールズ"?"ガールズは分析の対象外です":"並び予想がまだ出ていません"}${META.pc&&R.cls!=="ガールズ"?"。下の「並びを手入力」で分析できます":""}</div></div>`;$("#race").innerHTML=f1Old(h);f1Col();$("#rr").innerHTML="";$("#stick").hidden=true;bindRace(D,V,R);return}
   const res=R.res[st.s+(st.same?"":"a")]||R.res[st.same?"n":"na"];
   if(!st.scope||!res.scopes[st.scope])st.scope=res.default;
   const a=res.scopes[st.scope];
   h+=`<div class="seg">${["bank","venue","all"].filter(k=>res.scopes[k]).map(k=>`<button data-k="${k}" class="${k===st.scope?"on":""}">${esc(res.scopes[k].name)} ${res.scopes[k].n}件</button>`).join("")}</div>`;
-  if(!a.n){h+=`<div class="empty">この範囲には同じ型の過去レースがありません${st.same?"。「同じ種別だけ」を外すと増えます":""}</div></div>`;$("#race").innerHTML=h;$("#rr").innerHTML="";$("#stick").hidden=true;bindRace(D,V,R);return}
+  if(!a.n){h+=`<div class="empty">この範囲には同じ型の過去レースがありません${st.same?"。「同じ種別だけ」を外すと増えます":""}</div></div>`;$("#race").innerHTML=f1Old(h);f1Col();$("#rr").innerHTML="";$("#stick").hidden=true;bindRace(D,V,R);return}
   const k=a.kimarite||{};
   h+=`<div class="kpi">
       <div><span>3連単 中央値</span><b>${yen(a.tri_med)}</b></div>
@@ -1218,12 +1297,19 @@ function showRace(D,V,R){
   h+=`<div class="card"><div style="display:flex;align-items:baseline;gap:8px"><h2>該当レース（直近${a.races.length}レース）</h2><span class="muted" style="margin-left:auto">新しい順</span></div>
     <div class="muted">車番の上＝予想印、下＝S・B</div>
     <div class="hist">${a.races.map(id=>{const x=ref(id);return x?histRow(x):""}).join("")}</div></div>`;
-  $("#race").innerHTML=head;$("#rr").innerHTML=h;bindRace(D,V,R);setStick(D,V,R);
+  $("#race").innerHTML=f1Old(head);$("#rr").innerHTML=h;$("#rr").hidden=!f1Open();f1Col();bindRace(D,V,R);setStick(D,V,R);
 }
+/* F1のレース画面：いちばん上はグレードの出走表と同じ形（選手のS評価・調子・短評の欄 #race-notes）。
+   今までの「S・Bを選んで過去のレースと照合」はたたんで残す（開いているかは端末に覚える） */
+let F1OLD=!!store.get("f1old",false);
+const f1Open=()=>F1OLD||!!st.manual,f1Col=()=>$("#today").classList.toggle("f1c",!st.grade&&!f1Open());
+const f1Old=x=>`<details class="f1old" id="f1old"${f1Open()?" open":""}><summary>ライン照合（今までの画面：S・Bを選んで過去のレースと照合）</summary>${x}</details>`;
+document.addEventListener("toggle",e=>{if(e.target.id!=="f1old")return;F1OLD=e.target.open;store.set("f1old",F1OLD);const rr=$("#rr");if(rr)rr.hidden=!F1OLD;f1Col();if(RACE_CTX&&!RACE_CTX.R.grade)setStick(RACE_CTX.D,RACE_CTX.V,RACE_CTX.R)},true);
+function f1Checks(){document.querySelectorAll("#races button[data-i]").forEach(b=>{if(!RACE_CTX||st.grade)return;const V=RACE_CTX.V,r=V&&V.races[+b.dataset.i];if(!r)return;const has=f1Filled(r),ck=b.querySelector(".ck");if(has&&!ck)b.insertAdjacentHTML("beforeend",`<span class="ck" aria-label="調子入力済み">✓</span>`);else if(!has&&ck)ck.remove()})}
 // 下へスクロールして並びが見えなくなったら、上端に並びの帯を出す
 let stickObs=null;
 function setStick(D,V,R){const bar=$("#stick");const lines=$("#race .lines");
-  if(!lines||!R.res){bar.hidden=true;if(stickObs)stickObs.disconnect();return}
+  if(!lines||!R.res||!f1Open()){bar.hidden=true;if(stickObs)stickObs.disconnect();return}
   const RD=Object.fromEntries(R.riders.map(r=>[r.car,r]));const sIdx=st.s==="n"?null:+st.s;
   const bIdx=sbB(R);
   bar.innerHTML=`<span class="t">${esc(V.venue)}${R.no}R</span><span class="ls">${R.lines.map((l,i)=>`<button class="grp ${sIdx===i?"s":""}" data-i="${i}">${sIdx===i?'<span class="sbb">S</span>':""}${bIdx===i?'<span class="sbb bb">B</span>':""}${l.map(c=>`<span class="cmk"><i>${esc(RD[c]?.mark||"")}</i>${car(c,"xs")}</span>`).join("")}</button>`).join("")}</span>`;
@@ -1238,7 +1324,7 @@ function bindRace(D,V,R){
   document.querySelectorAll("#race .nm").forEach(b=>b.onclick=e=>{e.stopPropagation();const r=R.riders.find(x=>x.car==b.dataset.car);openRider(r.key,{...r,ctx:raceCtx(D,V,R),cond:f1Cond(V,R,r)})});
   if(RACE_CTX?.R!==R){OPEN_BOX=null;HS_MSG="";for(const k in HS)delete HS[k]} // 手入力の並びなどで、選んだラインの番号を持ち越さない
   RACE_CTX={D,V,R};
-  if(!$("#race-notes")&&R.riders?.length)$("#race").insertAdjacentHTML("beforeend",raceNotesHTML());
+  if(!$("#race-notes")&&R.riders?.length)$("#race").insertAdjacentHTML("afterbegin",raceNotesHTML()); /* いちばん上に */
   if(!$("#race-hs")&&R.lines?.length)$("#race").insertAdjacentHTML("beforeend",raceHsHTML());
   showSync();
   document.querySelectorAll("#race .seg button[data-k]").forEach(b=>b.onclick=()=>{st.scope=b.dataset.k;showRace(D,V,R)});
@@ -1297,7 +1383,7 @@ function showManual(D,V,R){const box=$("#manual");box.hidden=false;
     <div class="muted" id="mn-msg">並びが変わったとき・並び予想がまだ出ていないときに。選手名や回数は今の出走表のものを使います</div>`;
   $("#mn-go").onclick=async()=>{$("#mn-msg").textContent="分析中…";
     try{const r=await fetch("api/manual",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({venue:V.venue,no:R.no,url:R.url,rid:R.rid,lines:$("#mn-lines").value,marks:$("#mn-marks").value,category:$("#mn-cat").value,cls:"S級",riders:R.riders})});
-      const x=await r.json();if(!r.ok)throw new Error(x.error||r.status);Object.assign(D.refs,x.refs);x.item.rid=R.rid;st.manual=x.item;st.s="n";st.scope=null;showToday();window.scrollTo({top:0,behavior:"smooth"})}
+      const x=await r.json();if(!r.ok)throw new Error(x.error||r.status);Object.assign(D.refs,x.refs);x.item.rid=R.rid;x.item.tm=R.tm;x.item.hist=R.hist;st.manual=x.item;st.s="n";st.scope=null;showToday();window.scrollTo({top:0,behavior:"smooth"})}
     catch(e){$("#mn-msg").textContent="分析できませんでした："+e.message}};}
 
 /* ---------- 選手画面 ---------- */
@@ -1378,7 +1464,7 @@ document.addEventListener("click",e=>{
   const t=SHEET_TODAY,key=$("#sheet").dataset.key;let ok=false;
   if(b.dataset.ck||b.dataset.cclr){const [mid,day,nk]=(b.dataset.ck||b.dataset.cclr).split("|"),k=`d${day}:${nk}`,cur=gRec(mid,"d"+day,nk);
     if(b.dataset.ck)ok=myPut("kaisai",mid,k,{...plain(cur),g:b.dataset.g,v:b.dataset.cv||cur.v||""});else if(cur.g){const r={...plain(cur)};delete r.g;ok=myPut("kaisai",mid,k,r)}
-    if(ok){const y=scrollY;drawRaceNotes();scrollTo(0,y)}}
+    if(ok){const y=scrollY;drawRaceNotes();f1Checks();scrollTo(0,y)}}
   else{const c=t?.gcond;if(!c)return;const [dk,nk]=(b.dataset.gk||b.dataset.gclr).split("|"),cur=gRec(c.id,dk,nk);
     if(b.dataset.gk)ok=myPut("kaisai",c.id,`${dk}:${nk}`,{...plain(cur),g:b.dataset.g,v:GDATA[c.id]?.venue||cur.v||""});else if(cur.g){const r={...plain(cur)};delete r.g;ok=myPut("kaisai",c.id,`${dk}:${nk}`,r)}
     if(ok&&st.grade===c.id&&$("#grade-view")){const y=scrollY;showGrade(c.id).then(()=>scrollTo(0,y))}}
