@@ -55,6 +55,13 @@ def nkey(name: str) -> str:
 # ---------------------------------------------------------------- 開催を探す
 def find_meetings(today: date, ahead: int = 7, log=print) -> list[tuple[str, str, str]]:
     """今日から ahead 日先までの開催一覧から、グレード候補の (場, 10桁, 競輪場名) を集める（開催中のものも含まれる）"""
+    if kd.down():  # Kドリームスがメンテナンス中は予備（ウィンチケット）の開催一覧
+        import wt_scraper
+        try:
+            return wt_scraper.find_meetings(today, ahead)
+        except Exception as e:
+            log(f"予備の開催一覧を読めませんでした: {e}")
+            return []
     found: dict[str, tuple[str, str, str]] = {}
     for i in range(ahead + 1):
         d = today + timedelta(days=i)
@@ -77,6 +84,9 @@ def find_meetings(today: date, ahead: int = 7, log=print) -> list[tuple[str, str
 
 
 def read_program(slug: str, mid: str) -> dict | None:
+    if kd.down():
+        import wt_scraper
+        return wt_scraper.read_program(slug, mid)
     html = kd.fetch(f"{kd.BASE}/{slug}/raceprogram/{mid}/")
     if not html:
         return None
@@ -95,6 +105,9 @@ def read_program(slug: str, mid: str) -> dict | None:
 
 def read_assen(slug: str, mid: str) -> list[dict]:
     """あっせん情報（出場予定）。S級（SS・S1・S2）だけ"""
+    if kd.down():
+        import wt_scraper
+        return wt_scraper.read_assen(slug, mid, an.area_of)
     html = kd.fetch(f"{kd.BASE}/{slug}/assen/{mid}/")
     if not html:
         return []
@@ -163,9 +176,12 @@ def race_row(r: "kd.Race", names: dict[str, str], old_r: dict | None = None) -> 
     raw = r.category_raw
     ew = "東" if "東日本" in raw else "西" if "西日本" in raw else ""
     prev = {x["car"]: x for x in (old_r or {}).get("riders", [])}
-    return dict(rid=r.race_id, no=r.race_no, day=r.day_no, date=r.date, cat_raw=raw, cat=r.category,
-                ew=ew, lines=r.lines or (old_r or {}).get("lines", []), has_result=r.has_result,
-                riders=[rider_row(x, names, prev.get(x.car)) for x in r.riders])
+    row = dict(rid=r.race_id, no=r.race_no, day=r.day_no, date=r.date, cat_raw=raw, cat=r.category,
+               ew=ew, lines=r.lines or (old_r or {}).get("lines", []), has_result=r.has_result,
+               riders=[rider_row(x, names, prev.get(x.car)) for x in r.riders])
+    if r.src:
+        row["src"] = r.src  # 予備（ウィンチケット）から取ったレース
+    return row
 
 
 NOT_S = ("ガールズ", "A級", "チャレンジ")
@@ -181,6 +197,9 @@ def update_meeting(slug: str, mid: str, today: date, log=print, venue: str = "",
     CACHE.mkdir(exist_ok=True)
     path = CACHE / f"{mid}.json"
     old = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    if prog.get("src") == "wt" and old.get("title") and re.search(r"競輪\s*(GP|G\d|F\d)$", prog["title"]):
+        prog["title"] = old["title"]  # 予備の開催名は、開催が近いうちは「川崎競輪 G3」のような仮の名前なので、前に取った名前を使う
+    down = kd.down()
     races: dict[str, dict] = {x["rid"]: x for x in old.get("races", [])}
     entrants = read_assen(slug, mid) or old.get("entrants", [])
     try:
@@ -202,6 +221,8 @@ def update_meeting(slug: str, mid: str, today: date, log=print, venue: str = "",
             if kd.normalize_category(cname)[0] in NOT_S:
                 continue
             old_r = races.get(rid)
+            if old_r and old_r.get("src") and not down:
+                old_r = None  # 予備から取ったレースは、Kドリームスが戻ったら取り直す（印を記者の印にそろえる）
             if old_r and old_r.get("has_result") and any("agari" in x for x in old_r.get("riders", [])):
                 continue  # 結果まで取り込み済み（上がりタイムを持っていない前の形のものは1回だけ取り直す）
             want_result = dday <= today
@@ -239,6 +260,8 @@ def update_meeting(slug: str, mid: str, today: date, log=print, venue: str = "",
                 grade=prog["grade"], title=prog["title"], days=prog["days"], entrants=entrants,
                 points=point_rule(prog["title"]),
                 races=sorted(races.values(), key=lambda x: (x["day"], x["no"])))
+    if any(x.get("src") for x in data["races"]):
+        data["src"] = "wt"
     path.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     return data
 
