@@ -173,11 +173,16 @@ def build_day(ds: list[dict], d: date, log=print, races_raw: dict | None = None)
             item = item_from_race(ds, refs, r, md.venue)
             item["rid"], item["slug"] = rid, md.venue_slug
             item["tm"] = time_marks(item, rid, idx)  # 前日（当日）の着・タイム
+            if r.src:  # 予備（ウィンチケット）から取ったレース。ページで知らせと「予備」の印を出す
+                item["src"] = r.src
             races.append(item)
         if races:
             venues.append(dict(venue=md.venue, bank=an.bank_of(md.venue), races=races))
     venues.sort(key=lambda v: an.venue_order(v["venue"]))
-    return dict(date=d.isoformat(), venues=venues, refs=refs)
+    out = dict(date=d.isoformat(), venues=venues, refs=refs)
+    if any(R.get("src") for V in venues for R in V["races"]):
+        out["src"] = "wt"
+    return out
 
 
 def trend_rows(ds: list[dict]) -> dict:
