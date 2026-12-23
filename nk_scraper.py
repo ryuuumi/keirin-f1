@@ -65,7 +65,10 @@ def fetch_stats(run_date: str, venue_code: str, race_no: int) -> dict[int, dict]
 
 
 def enrich(race: "kd.Race") -> bool:
-    """Kドリームスのレースに netkeirin の値を足す。足せたら True。"""
+    """Kドリームスのレースに netkeirin の値を足す。足せたら True。
+    予備（ウィンチケット）から取ったレースは同じ値が入っているので読まない"""
+    if race.riders and all(r.nk for r in race.riders):
+        return True
     try:
         st = fetch_stats(race.date, race.race_id[:2], race.race_no)
     except Exception:
