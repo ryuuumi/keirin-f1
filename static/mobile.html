@@ -793,7 +793,7 @@ const whyBtns=(sel,attr,ro)=>`<div class="why" role="group" aria-label="不的�
 // 要因ごとの件数の棒（押すとその要因だけ）
 const whyAgg=(cnt,cur,attr)=>{const mx=Math.max(1,...cnt.map(c=>c[1]));return `<div class="agg">${cnt.map(([k,n])=>`<button type="button" class="ar${cur===k?" on":""}" data-${attr}="${esc(k)}" aria-pressed="${cur===k}"><span class="al">${esc(k)}</span><span class="barw"><span class="bar" style="width:${Math.round(n/mx*100)}%"></span></span><span class="n">${n}</span></button>`).join("")}</div>`};
 const whyCount=es=>WHY.map(k=>[k,es.filter(e=>e.type===k).length]);
-const MM_KINDS=[["G12","GⅠ・GⅡ"],["G3","GⅢ"],["F1","FⅠ"]],MM_TYPES=["買い目","展開","選手心理"];
+const MM_KINDS=[["G12","GP・GⅠ・GⅡ"],["G3","GⅢ"],["F1","FⅠ"]],MM_TYPES=["買い目","展開","選手心理"];
 const mmKindOf=g=>{g=String(g||"").toUpperCase();return g==="F1"?"F1":g==="G3"?"G3":g.startsWith("G")?"G12":""};
 const mmKindLabel=k=>(MM_KINDS.find(x=>x[0]===k)||["",""])[1];
 // 反省をすべて（新しい形＋前の形）同じ形にして新しい順に。src＝"m"（rmemo）か "h"（hansei）
@@ -1099,7 +1099,7 @@ document.addEventListener("click",async e=>{
 /* 不的中要因の集計（反省タブ）。FⅠはライン構成×要因の表、GⅢ・GⅠⅡは要因ごとの件数。前の種類（買い目・展開・選手心理）の反省は入らない */
 function hsAggHTML(all){const k=MM.ak||"F1",es=all.filter(e=>e.kind===k&&WHY.includes(e.type));
   let h=`<div class="card" id="hs-agg"><h2>不的中要因の集計</h2>
-    <div class="seg" role="group" aria-label="レース形態">${[["F1","FⅠ"],["G3","GⅢ"],["G12","GⅠ・GⅡ"]].map(([v,l])=>`<button type="button" data-mmak="${v}" class="${k===v?"on":""}" aria-pressed="${k===v}">${l}</button>`).join("")}</div>`;
+    <div class="seg" role="group" aria-label="レース形態">${[["F1","FⅠ"],["G3","GⅢ"],["G12","GP・GⅠ・GⅡ"]].map(([v,l])=>`<button type="button" data-mmak="${v}" class="${k===v?"on":""}" aria-pressed="${k===v}">${l}</button>`).join("")}</div>`;
   if(!es.length)return h+`<div class="muted">${esc(mmKindLabel(k))}の、不的中要因を付けた反省はまだありません</div></div>`;
   const list=(xs,title)=>`<h3>${title}（${xs.length}件）</h3>${xs.slice(0,20).map(e=>hsEntry(e,{showRace:true})).join("")}${xs.length>20?`<div class="muted">ほか${xs.length-20}件（下の「たまった反省」で要因を選ぶと全部見られます）</div>`:""}`;
   if(k==="F1"){const g=new Map();for(const e of es){const l=e.ls||"不明";if(!g.has(l))g.set(l,[]);g.get(l).push(e)}
@@ -1161,10 +1161,10 @@ async function showSpecial(){const box=$("#sp-body");
   const left=Math.round((ymdD(N.start)-t)/864e5),end=Math.round((ymdD(N.end)-t)/864e5),days=Math.round((ymdD(N.end)-ymdD(N.start))/864e5)+1;
   let h=`<div class="card sphero"><div class="muted">次回の特別競輪</div><h2>${esc(N.name)}（${esc(N.grade)}）</h2>
     <dl class="spkv"><dt>場所</dt><dd>${esc(N.venue)}${B?`<br><span class="muted">${B.b}m・みなし直線 ${B.s.toFixed(1)}m・カント ${esc(B.cd)}</span>`:""}</dd>
-    <dt>日程</dt><dd>${mdW(N.start)}〜${mdW(N.end)} ${days}日間</dd><dt>${left>0?"あと":"いま"}</dt><dd>${left>0?left+"日":end>=0?"開催中":"終わりました（次の更新で次の特別競輪に切り替わります）"}</dd></dl>
+    <dt>日程</dt><dd>${mdW(N.start)}〜${mdW(N.end)} ${days}日間</dd><dt>${left>0?"あと":"いま"}</dt><dd>${left>0?left+"日":end>=0?"開催中":"終わりました（次の特別競輪は、開催一覧に載りしだい切り替わります）"}</dd></dl>
     <div class="muted">次の特別競輪（GP・GⅠ）は、終わると自動で切り替わります。<a href="#venue" data-govenue="${esc(N.venue)}" data-spvn="1">${esc(N.venue)}の特徴・短評を見る</a></div></div>`;
   await loadTrend();const I=TREND.ix,since=P.since||"",base={cls:"S級",kind:"G"};
-  const vr=filterRows({...base,venue:N.venue}).filter(r=>r[I.date]>=since),all=filterRows(base),V=venueMetrics(vr),A=venueMetrics(all);
+  const vr=filterRows({...base,venue:N.venue}).filter(r=>r[I.date]>=since&&r[I.date].replace(/-/g,"")<N.start),all=filterRows(base),V=venueMetrics(vr),A=venueMetrics(all);
   const ym=s=>s?`${s.slice(0,4)}/${s.slice(4,6)}`:"",ms=P.meetings||[];
   const mlist=ms.length?`<ul class="spm">${ms.map(m=>`<li><b>${ym(m.start)}</b> ${esc(m.name||"")}${m.grade?`（${esc(m.grade)}）`:""}${m.done?"":` <span class="muted">…集めている最中</span>`}</li>`).join("")}</ul>`:"";
   const head=P.total==null?`<div class="muted">${esc(P.venue||N.venue)}で開かれた開催を調べるところです（過去データの取り込みが動くと始まります）</div>`
@@ -1241,12 +1241,12 @@ async function showToday(){
   if(META.pc&&!DAYS[META.days[st.day]])$("#race").innerHTML=`<div class="card empty">読み込み中…（このPCで分析するときは1〜3分かかります）</div>`;
   let D;try{D=await loadDay(st.day)}catch(e){$("#venues").innerHTML="";$("#races").innerHTML="";$("#manual").hidden=true;
     $("#race").innerHTML=`<div class="card empty">データを読み込めませんでした<br><span class="muted">${esc(e.message)}</span><br><button class="btn" id="retry">もう一度読み込む</button></div>`;$("#retry").onclick=()=>showToday();return}
-  if(!D.venues.length){$("#venues").innerHTML=gradePills();$("#races").innerHTML="";$("#manual").hidden=true;$("#race").innerHTML=`<div class="card empty">この日のF1開催はありません（または出走表がまだ出ていません）</div>`;return}
+  if(!D.venues.length){$("#venues").innerHTML=gradePills();$("#races").innerHTML="";$("#manual").hidden=true;$("#race").innerHTML=`<div class="card empty">この日のF1開催はありません（または出走表がまだ出ていません）${gradePills()?"<br>上の開催ボタンから、グレード開催の画面を開けます":""}</div>`;return}
   if(st.want){const i=D.venues.findIndex(v=>v.venue===st.want);if(i>=0)st.venue=i;st.want=null} /* 日を替えても同じ競輪場があればそこを開く */
   if(st.venue>=D.venues.length)st.venue=0;
   $("#venues").innerHTML=gradePills()+venuePills(D);
   $("#srcnote").innerHTML=D.src?srcNoteHTML("この日の出走表"):""; /* 予備（ウィンチケット）から取った日だけ知らせる */
-  {const c=$("#venues"),on=$("#venues .on");if(on)c.scrollLeft+=on.getBoundingClientRect().left-c.getBoundingClientRect().left-(c.clientWidth-on.offsetWidth)/2} /* 選んでいる競輪場のボタンを見える位置に（横だけ動かす） */
+  {const c=$("#venues"),on=$("#venues .on");c.scrollLeft=0;if(on&&on.getBoundingClientRect().right>c.getBoundingClientRect().right)c.scrollLeft+=on.getBoundingClientRect().left-c.getBoundingClientRect().left-(c.clientWidth-on.offsetWidth)/2} /* 選んでいる競輪場のボタンを見える位置に（横だけ動かす） */
   const V=D.venues[st.venue];
   if(st.race>=V.races.length)st.race=0;
   $("#races").innerHTML=V.races.map((r,i)=>`<button class="${i===st.race?"on":""}" data-i="${i}">${r.no}R${f1Filled(r)?`<span class="ck" aria-label="調子入力済み">✓</span>`:""}</button>`).join("");
@@ -1268,11 +1268,11 @@ function remSave(){for(const k in REM)if(!META.days.includes(k.split("|")[0]))de
 function remLoad(){const D=DAYS[META.days[st.day]],V=D?.venues?.[st.venue],m=V&&REM[remKey(V.venue)];
   st.race=m?m.race:0;st.s=m?m.s:"n";st.scope=m?m.scope:null;if(m&&m.b!=null)SB_B={k:m.bk,i:m.b};if(m){SB_MODE=m.mode==="b"?"b":"s";SB_LAST=m.bk}}
 function venuePills(D){return (D?.venues||[]).map((v,i)=>`<button class="pill ${!st.grade&&i===st.venue?"on":""}" data-i="${i}">${esc(v.venue)}<small>${v.bank.replace("m","")}</small></button>`).join("")}
-// グレード開催（4日制以上）のボタン：開催中と、これから始まる開催（あっせん情報が出ていれば事前評価できる）
+// グレード開催（4日制以上とGPシリーズ）のボタン：開催中と、これから始まる開催（あっせん情報が出ていれば事前評価できる）
 // G3 は開催の前々日から出す（G1・G2 はあっせんが出た時点から事前評価できるよう、今までどおり）
 const gShown=g=>{if(!/^G3/i.test(g.grade||""))return true;const d=new Date(g.start+"T00:00:00");d.setDate(d.getDate()-2);return ymd(new Date())>=ymd(d)};
 function gradePills(){return (META.grades||[]).filter(gShown).map(g=>{const t=ymd(new Date()),dn=gDayNo(g,t);
-  return `<button class="pill ${st.grade===g.id?"on":""}" data-g="${esc(g.id)}"><span class="gb">${esc(g.grade)}</span>${esc(g.venue)}<small>${esc(g.title)}・${dn>0?dn+"日目":md(g.start)+"から"}</small></button>`}).join("")}
+  return `<button class="pill ${st.grade===g.id?"on":""}" data-g="${esc(g.id)}"><span class="gb">${esc(g.grade)}</span>${esc(g.venue)}<small>${dn>0?dn+"日目":md(g.start)+"から"}</small></button>`}).join("")}
 const gDayNo=(g,t)=>{if(t<g.start||t>g.end)return 0;return Math.round((new Date(t)-new Date(g.start))/864e5)+1};
 $("#races").onclick=e=>{const b=e.target.closest("button");if(!b)return;st.race=+b.dataset.i;st.s="n";SB_B={k:"",i:null};st.scope=null;st.manual=null;showToday()};
 
@@ -1767,7 +1767,7 @@ function cBtnsF1(mid,day,nk,venue){const v=gRec(mid,"d"+day,nk),p=cPrevF1(mid,da
 // 着順の書き方：初日特選・決勝＝❶（黒）、準決勝＝①（白抜き）、予選・負け戦（負け戦の特選も）＝1
 function gMark(r,race){const n=+r.rank_text;if(!(n>=1&&n<=9))return r.rank_text||"";const c=String(race.cat_raw||"");
   if(/準決/.test(c))return WHITE_N[n-1];
-  if(/決勝/.test(c)||(race.day===1&&!/予選|一般|選抜/.test(c)))return BLACK_N[n-1];
+  if(/決勝|S級グランプリ/.test(c)||(race.day===1&&!/予選|一般|選抜/.test(c)))return BLACK_N[n-1];
   return String(n)}
 const gShortCat=c=>String(c).replace(/^S級\s*/,"").replace("一次予選","一予").replace("二次予選","二予").replace("ダイヤモンドレース","ダイヤ").replace(/\((東|西)日本\)|（(東|西)日本）/,"");
 // これまでの着順（左から古い順）。①③＝初日1着・2日目3着。title に日・種別を入れておく（長押し・マウスを重ねると見える）
@@ -1834,9 +1834,9 @@ function gPreHTML(G,ro){
   const AREAS7=["北日本","関東","南関東","中部","近畿","中四国","九州"],KO={SS:0,S1:1,S2:2};
   const info={};for(const r of G.races)for(const x of r.riders)info[x.nkey]=x; // 出走表から得点・脚質・選手キーを補う
   const ents=(G.entrants||[]).map(e=>({...e,...(info[e.nkey]?{score:info[e.nkey].score,style:info[e.nkey].style,key:info[e.nkey].key}:{}),key:(info[e.nkey]||{}).key||e.nkey}));
-  const done=ents.filter(e=>gRec(G.id,"pre",e.nkey).g).length;
+  const done=ents.filter(e=>gRec(G.id,"pre",e.nkey).g).length,hasSt=ents.some(e=>e.style);if(!hasSt&&/^脚質/.test(GAF))GAF="地区別"; // 脚質は出走表が出てから分かる
   let h=`<div class="muted">出場予定 ${ents.length}人のうち ${done}人を評価済み（あっせん情報より）。初日の調子のボタンに点線で引き継がれます。メモは選手の画面の短評にも残ります。</div>
-    <div class="vtags">${["地区別","級班順","脚質 逃・両","脚質 追"].map(a=>`<button class="${GAF===a?"on":""}" data-gaf="${a}">${a}</button>`).join("")}</div>`;
+    <div class="vtags">${["地区別","級班順",...(hasSt?["脚質 逃・両","脚質 追"]:[])].map(a=>`<button class="${GAF===a?"on":""}" data-gaf="${a}">${a}</button>`).join("")}</div>`;
   if(!ents.length)return h+`<div class="empty">あっせん情報がまだ出ていません</div>`;
   let list=ents.filter(e=>!e.out);if(GAF==="脚質 逃・両")list=list.filter(e=>e.style&&e.style!=="追");if(GAF==="脚質 追")list=list.filter(e=>e.style==="追");
   const row=e=>{const v=gRec(G.id,"pre",e.nkey);return `<div class="grow ${e.out?"out":""}"><div class="l1"><button class="nm2" data-gopen="${esc(e.key)}" data-name="${esc(e.name)}" data-gc="pre|${esc(e.nkey)}">${esc(e.name)}</button><span class="muted">${esc(e.pref)} ${esc(e.klass)} ${e.term?e.term+"期":""}${e.score?" "+e.score:""}${e.style?" "+esc(e.style):""}</span>${gSv(e.key)}</div>${gSvPick(e.key)}
