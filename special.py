@@ -1,8 +1,10 @@
 """特別競輪（GP・GⅠ）の予習用。
 
-- 次の特別競輪をウィンチケットの開催一覧から探して races/special.json に残す（毎日の更新）
-- その場のグレード開催（GP・GⅠ・GⅡ・GⅢ）のS級の結果を5年分さかのぼって取り込む（過去データの取り込み）
-  開催の日付はウィンチケットの月ごとの開催一覧で先に調べ、その日だけKドリームスから読む
+- 次の特別競輪を月ごとの開催一覧から探して races/special.json に残す（毎日の更新）
+- その場のグレード開催（GP・GⅠ・GⅡ・GⅢ）のS級の結果を5年分さかのぼって取り込む（毎日の更新・過去データの取り込み）
+  開催の日付は月ごとの開催一覧で先に調べ、その日だけKドリームスから読む
+- 月ごとの開催一覧は、Kドリームスの「注目開催レース」（/kaisai/feature-race/YYYY/MM/。GⅢ以上が全部入っている）。
+  ウィンチケットは GitHub からは読めないことがあるので、Kドリームスがメンテナンス中のときだけ使う
 - ページ用に site/data/special.json を書き出す
 """
 from __future__ import annotations
@@ -11,6 +13,8 @@ import json
 import re
 import time
 from datetime import date, timedelta
+
+from bs4 import BeautifulSoup
 
 import kd_scraper as kd
 import store
@@ -53,12 +57,41 @@ def _name(c: dict) -> str:
     return n
 
 
+_listed: dict[str, list[dict]] = {}
+
+
+def cups_month(m: date) -> list[dict]:
+    """その月のグレード開催（GⅢ以上）の [{id, name, grade, venueId, startDate, endDate}]（形はウィンチケットの一覧と同じ）"""
+    if kd.down():
+        return wt.cups_listed(m)
+    k = f"{m:%Y/%m}"
+    if k not in _listed:
+        html = kd.fetch(f"{kd.BASE}/kaisai/feature-race/{k}/")
+        if "注目開催レース" not in html:
+            raise RuntimeError(f"開催一覧を読めませんでした（{k}）")
+        out = []
+        for li in BeautifulSoup(html, "lxml").select("li.pickup_race"):
+            g = next((int(c[2:]) for c in li.get("class") if re.fullmatch(r"gr\d", c)), 0)  # gr3=GⅢ gr4=GⅡ gr5=GⅠ gr6=GP
+            i = re.search(r"/kaisai/[a-z-]+/(\d{2})(\d{8})/", str(li))
+            t, dd = li.select_one("h3.title"), li.select_one("dl.date dd")
+            e = re.search(r"~\s*(\d+)/(\d+)", kd.nfkc(dd.get_text()).replace("～", "~").replace("〜", "~")) if dd else None
+            if not (g and i and e):
+                continue
+            start = i.group(2)
+            mm, d2 = int(e.group(1)), int(e.group(2))
+            year = int(start[:4]) + (mm < int(start[4:6]))  # 年をまたぐ開催
+            out.append(dict(id=start + i.group(1), name=kd.nfkc(t.get_text()) if t else "", grade=g, venueId=i.group(1),
+                            startDate=start, endDate=f"{year}{mm:02d}{d2:02d}"))
+        _listed[k] = out
+    return _listed[k]
+
+
 def find_next(today: date, months: int = 6) -> dict | None:
-    """今日から months か月先までで、いちばん近い GP・GⅠ（開催中も含む）"""
+    """今日から months か月先までで、いちばん近い GP・GⅠ（開催中も含む。ガールズだけの開催は除く）"""
     best = None
     for m in _months(today, today + timedelta(days=31 * months)):
-        for c in wt.cups_listed(m):
-            if (c.get("grade") or 0) >= 5 and c["endDate"] >= wt._ymd(today):
+        for c in cups_month(m):
+            if (c.get("grade") or 0) >= 5 and c["endDate"] >= wt._ymd(today) and "ガールズ" not in (c.get("name") or ""):
                 if not best or c["startDate"] < best["startDate"]:
                     best = c
         if best:
@@ -70,19 +103,13 @@ def update(today: date, log=print) -> dict:
     """毎日の更新から呼ぶ：次の特別競輪が変わっていたら記録し直す（さかのぼりはやり直し）"""
     s = _load()
     cur = s.get("next") or {}
-    if cur and cur.get("end", "") >= today.strftime("%Y%m%d"):  # まだ終わっていない：開催名だけ確かめ直す（はじめは仮の名前のことがある）
-        try:
-            c = next((c for c in wt.cups_listed(_d(cur["start"])) if c["id"] == cur["cid"]), None)
-            if c and _name(c) != cur.get("name"):
-                cur["name"] = _name(c)
-                _save(s)
-        except Exception:
-            pass
-        return s
-    try:
+    live = bool(cur) and cur.get("end", "") >= today.strftime("%Y%m%d")
+    try:  # 終わっていなくても毎回探し直す（開催名の変更と、もっと近い開催があとから一覧に出たとき）
         c = find_next(today)
     except Exception as e:
         log(f"特別競輪を探せませんでした：{e}")
+        return s
+    if live and (not c or c["startDate"] > cur["start"]):  # いま出している開催のほうが近い：そのまま
         return s
     if not c:
         log("この先6か月に特別競輪（GP・GⅠ）が見つかりません")
@@ -100,15 +127,24 @@ def update(today: date, log=print) -> dict:
     return s
 
 
-def _meetings(p: dict, today: date) -> list[list[str]]:
-    """その場のグレード開催（GⅢ以上・終わったもの）の [初日, 最終日, 開催名, 格]。新しい順"""
-    out = {}
+def _meetings(p: dict, today: date, log=print) -> tuple[list[list[str]], bool]:
+    """その場のグレード開催（GⅢ以上・終わったもの）の [初日, 最終日, 開催名, 格]（新しい順）と、全部の月を読めたか。
+    読めない月は飛ばす（4か月読めなければ、サイトの不調とみてやめる）"""
+    out, bad = {}, 0
     for m in _months(date.fromisoformat(p["since"]), today):
-        for c in wt.cups_listed(m):
+        try:
+            cs = cups_month(m)
+        except Exception as e:
+            bad += 1
+            log(str(e))
+            if bad >= 4:
+                raise
+            continue
+        for c in cs:
             if c["venueId"] == p["venue_id"] and (c.get("grade") or 0) >= 3 and c["endDate"] < today.strftime("%Y%m%d") \
                     and c["startDate"] >= p["since"].replace("-", ""):
                 out[c["id"]] = [c["startDate"], c["endDate"], _name(c), GRADE_NAME.get(c.get("grade"), "")]
-    return sorted(out.values(), reverse=True)
+    return sorted(out.values(), reverse=True), not bad
 
 
 def _count(con, slug: str, a: str, b: str) -> int:
@@ -132,8 +168,11 @@ def collect_past(con, today: date, deadline: float, log=print) -> int:
     if p.get("meetings") is None or p.get("listed", "") < (today - timedelta(days=30)).isoformat():
         try:
             p["since"] = (today - timedelta(days=365 * YEARS)).isoformat()
-            p["meetings"] = _meetings(p, today)
-            p["listed"] = today.isoformat()
+            ms, ok = _meetings(p, today, log)
+            if ok or p.get("meetings") is None:
+                p["meetings"] = ms
+            if ok:  # 読めない月があったときは、次の回に一覧を作り直す
+                p["listed"] = today.isoformat()
         except Exception as e:
             log(f"{p['venue']}の開催一覧を読めませんでした：{e}")
             if p.get("meetings") is None:
@@ -205,7 +244,8 @@ def write_site(out, ds=None, raw=None) -> None:
         g9 = [d for d in ds if d.get("n_cars") == 9 and d.get("cls") == "S級" and an.race_kind(d.get("grade")) == "G" and d["L"]]
         meet = lambda day: next((m[2] for m in ms or [] if len(m) > 2 and m[0] <= day.replace("-", "") <= m[1]), "")
         rows = []
-        for d in sorted((d for d in g9 if d["venue"] == p["venue"] and d["date"] >= (p.get("since") or "")), key=lambda d: d["id"], reverse=True):
+        st = _d(s["next"]["start"]).isoformat()  # 予習用なので、今回の開催のレースは入れない
+        for d in sorted((d for d in g9 if d["venue"] == p["venue"] and (p.get("since") or "") <= d["date"] < st), key=lambda d: d["id"], reverse=True):
             x = _race_row(d, raw.get(d["id"]))
             x["m"] = meet(d["date"])
             rows.append(x)
