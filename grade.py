@@ -1,4 +1,4 @@
-"""グレード開催（G1・G2・G3 のうち4日制以上）の取り込み。F1 の分析（races/）とは分けて grade/ に保存する。
+"""グレード開催（G1・G2・G3 のうち4日制以上と、3日制のGPシリーズ）の取り込み。F1 の分析（races/）とは分けて grade/ に保存する。
 
 Kドリームスのページ（2026/12 時点で確認）:
   開催一覧（日付）  : /kaisai/YYYY/MM/DD/        … icon_grade が gr1(F2)・gr2(F1) 以外の行がグレード候補。行に /{場}/raceprogram/{10桁}/ のリンク
@@ -192,7 +192,7 @@ def update_meeting(slug: str, mid: str, today: date, log=print, venue: str = "",
     prog = read_program(slug, mid)
     if prog and not prog["venue"]:
         prog["venue"] = venue
-    if not prog or not prog["grade"].startswith("G") or len(prog["days"]) < 4:
+    if not prog or not prog["grade"].startswith("G") or len(prog["days"]) < (3 if prog["grade"] == "GP" else 4):  # GPシリーズは3日間
         return None
     CACHE.mkdir(exist_ok=True)
     path = CACHE / f"{mid}.json"
