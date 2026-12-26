@@ -56,9 +56,16 @@ def main():
             special.update(today)
         except Exception as e:
             print(f"特別競輪の確認でエラー：{e}")
-        days = sorted({r["date"] for r in store.load_races(con) if r["date"] >= start.isoformat()})
-        store.dump_jsonl(con, set(days))
-        print(f"{store.progress.added} レース追加")
+        days = {r["date"] for r in store.load_races(con) if r["date"] >= start.isoformat()}
+        store.dump_jsonl(con, days)
+        n_added = store.progress.added
+        try:  # 特別競輪の場の5年分がまだなら、ここでも集める（30分まで。残りは過去データの取り込みで続ける）
+            before = {r["race_id"] for r in store.load_races(con)}
+            special.collect_past(con, today, min(deadline, time.time() + 30 * 60))
+        except Exception as e:
+            print(f"特別競輪の場のさかのぼりでエラー：{e}")
+        store.dump_jsonl(con, {r["date"] for r in store.load_races(con) if r["race_id"] not in before})
+        print(f"{n_added} レース追加")
         mode_site = True
     elif a.mode == "backfill":
         since = date.fromisoformat(a.since) if a.since else today - timedelta(days=365)
